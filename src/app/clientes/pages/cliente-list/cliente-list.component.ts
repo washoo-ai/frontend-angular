@@ -89,12 +89,12 @@ filtrarClientes() {
 
           },
 
-          error: () => {
+          error: (err) => {
 
             Swal.fire({
               icon: 'error',
               title: 'No se puede eliminar',
-              text: 'El cliente tiene casos asociados'
+              text: err.error?.message ?? 'El cliente tiene casos asociados'
             });
 
           }

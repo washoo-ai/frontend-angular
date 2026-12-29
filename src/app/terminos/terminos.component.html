@@ -1,0 +1,103 @@
+<div class="container">
+
+  <h2>Calculadora de términos y plazos</h2>
+
+  <p class="aviso">
+    Herramienta de apoyo con los feriados nacionales de Ecuador. Los «puentes» y las suspensiones de labores
+    decretadas se agregan abajo como días no laborables. Verifica siempre con el calendario oficial y tu criterio jurídico.
+  </p>
+
+  <form class="calculo" (ngSubmit)="calcular()">
+
+    <div class="campo">
+      <label>Fecha de notificación</label>
+      <input type="date" [(ngModel)]="form.inicio" name="inicio" required />
+    </div>
+
+    <div class="campo">
+      <label>Días</label>
+      <input type="number" min="1" max="1000" [(ngModel)]="form.dias" name="dias" required />
+    </div>
+
+    <div class="campo">
+      <label>Tipo de conteo</label>
+      <select [(ngModel)]="form.tipo" name="tipo">
+        <option value="HABILES">Días hábiles (sin sábados, domingos ni feriados)</option>
+        <option value="CALENDARIO">Días calendario</option>
+      </select>
+    </div>
+
+    <label class="check" *ngIf="form.tipo === 'CALENDARIO'">
+      <input type="checkbox" [(ngModel)]="form.prorroga" name="prorroga" />
+      Si vence en día no laborable, pasar al siguiente día hábil
+    </label>
+
+    <button type="submit" [disabled]="calculando">{{ calculando ? 'Calculando...' : 'Calcular' }}</button>
+
+  </form>
+
+  <div class="resultado" *ngIf="resultado">
+
+    <p class="titulo-res">El término vence el</p>
+    <p class="fecha-res">{{ resultado.diaSemana }} {{ formatoFecha(resultado.vencimiento) }}</p>
+    <p class="detalle-res">
+      {{ resultado.dias }} días {{ resultado.tipo === 'HABILES' ? 'hábiles' : 'calendario' }}
+      contados desde el día siguiente a {{ formatoFecha(resultado.inicio) }}.
+    </p>
+
+    <details *ngIf="resultado.excluidos.length > 0">
+      <summary>Días no contados ({{ resultado.excluidos.length }})</summary>
+      <ul>
+        <li *ngFor="let d of resultado.excluidos">{{ formatoFecha(d.fecha) }} — {{ d.motivo }}</li>
+      </ul>
+    </details>
+
+    <p class="advertencia">{{ resultado.advertencia }}</p>
+
+    <div class="calendario">
+      <select [(ngModel)]="casoId" name="casoId">
+        <option [ngValue]="null">Sin caso asociado</option>
+        <option *ngFor="let c of casos" [ngValue]="c.id">{{ c.titulo }}</option>
+      </select>
+      <button type="button" (click)="agregarAlCalendario()">📅 Agregar al calendario</button>
+    </div>
+
+  </div>
+
+  <h3>Días no laborables de {{ anio }}</h3>
+
+  <div class="anio">
+    <button type="button" (click)="cambiarAnio(-1)">‹</button>
+    <strong>{{ anio }}</strong>
+    <button type="button" (click)="cambiarAnio(1)">›</button>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Fecha</th>
+        <th>Descripción</th>
+        <th>Origen</th>
+        <th *ngIf="esAdmin"></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let f of feriados">
+        <td>{{ formatoFecha(f.fecha) }}</td>
+        <td>{{ f.descripcion }}</td>
+        <td>{{ f.origen === 'OFICIAL' ? 'Nacional' : 'Agregado' }}</td>
+        <td *ngIf="esAdmin">
+          <button type="button" class="quitar" *ngIf="f.origen === 'PERSONALIZADO'" (click)="quitarFeriado(f)">Quitar</button>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <form class="nuevo-feriado" *ngIf="esAdmin" (ngSubmit)="agregarFeriado()">
+    <input type="date" [(ngModel)]="nuevoFeriado.fecha" name="fecha" />
+    <input type="text" placeholder="Ej.: Feriado trasladado, suspensión de labores..." maxlength="150"
+           [(ngModel)]="nuevoFeriado.descripcion" name="descripcion" />
+    <button type="submit">+ Agregar día no laborable</button>
+  </form>
+
+</div>

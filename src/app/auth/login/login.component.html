@@ -1,33 +1,65 @@
 <div class="login-wrapper">
   <div class="login-container">
-    <h2>Iniciar Sesión</h2>
 
-    <form (ngSubmit)="onLogin()">
-      <div class="input-group">
-        <input
-          type="text"
-          placeholder="Usuario"
-          [(ngModel)]="loginData.username"
-          name="username"
-          required
-        />
-      </div>
+    <!-- PASO 1: usuario y contraseña -->
+    <ng-container *ngIf="!pedirCodigo">
+      <h2>Iniciar Sesión</h2>
 
-      <div class="input-group">
-        <input
-          type="password"
-          placeholder="Contraseña"
-          [(ngModel)]="loginData.password"
-          name="password"
-          required
-        />
-      </div>
+      <form (ngSubmit)="onLogin()">
+        <div class="input-group">
+          <input
+            type="text"
+            placeholder="Usuario"
+            [(ngModel)]="loginData.username"
+            name="username"
+            required
+          />
+        </div>
 
-      <button type="submit" class="btn-login">Ingresar</button>
+        <div class="input-group">
+          <input
+            type="password"
+            placeholder="Contraseña"
+            [(ngModel)]="loginData.password"
+            name="password"
+            required
+          />
+        </div>
 
-      <p *ngIf="errorMessage" class="error">
-        {{ errorMessage }}
-      </p>
-    </form>
+        <button type="submit" class="btn-login" [disabled]="cargando">
+          {{ cargando ? 'Ingresando...' : 'Ingresar' }}
+        </button>
+      </form>
+    </ng-container>
+
+    <!-- PASO 2: código de la app autenticadora -->
+    <ng-container *ngIf="pedirCodigo">
+      <h2>Verificación en dos pasos</h2>
+      <p class="ayuda-codigo">Abre tu app autenticadora e ingresa el código de 6 dígitos.</p>
+
+      <form (ngSubmit)="onCodigo()">
+        <div class="input-group">
+          <input
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            maxlength="7"
+            placeholder="000 000"
+            [(ngModel)]="codigo"
+            name="codigo"
+            required
+          />
+        </div>
+
+        <button type="submit" class="btn-login" [disabled]="cargando">
+          {{ cargando ? 'Verificando...' : 'Verificar' }}
+        </button>
+
+        <button type="button" class="btn-volver" (click)="volver()" [disabled]="cargando">
+          Volver
+        </button>
+      </form>
+    </ng-container>
+
   </div>
 </div>

@@ -1,78 +1,29 @@
 import { Injectable } from '@angular/core';
-
-import {
-  HttpClient,
-  HttpHeaders
-} from '@angular/common/http';
-
+import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-
-import { Evento }
-from '../models/evento.model';
+import { Evento } from '../models/evento.model';
 import { environment } from '../../environments/environment';
 
-
-@Injectable({
-  providedIn: 'root'
-})
+@Injectable({ providedIn: 'root' })
 export class EventoService {
 
   private api = `${environment.apiUrl}/eventos`;
-  constructor(
-    private http: HttpClient
-  ) {}
 
-  private getHeaders() {
-
-    const token =
-      localStorage.getItem('token');
-
-    return {
-
-      headers: new HttpHeaders({
-        Authorization: `Bearer ${token}`
-      })
-
-    };
-
-  }
+  constructor(private http: HttpClient) {}
 
   listar(): Observable<Evento[]> {
-
-    return this.http.get<Evento[]>(
-      this.api,
-      this.getHeaders()
-    );
-
+    return this.http.get<Evento[]>(this.api);
   }
 
-  crear(evento: Evento) {
-
-    return this.http.post(
-      this.api,
-      evento,
-      this.getHeaders()
-    );
-
+  crear(evento: Evento): Observable<Evento> {
+    return this.http.post<Evento>(this.api, evento);
   }
-  eliminar(id: number) {
 
-  return this.http.delete(
+  actualizar(id: number, evento: Evento): Observable<Evento> {
+    return this.http.put<Evento>(`${this.api}/${id}`, evento);
+  }
 
-    `${this.api}/${id}`,
-
-    this.getHeaders()
-
-  );
-}
-actualizar(id: number, evento: any) {
-
-  return this.http.put(
-    `${this.api}/${id}`,
-    evento,
-    this.getHeaders()
-  );
-
-}
-
+  eliminar(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.api}/${id}`);
+  }
 }

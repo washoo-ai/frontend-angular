@@ -1,5 +1,14 @@
 <div class="contenedor" *ngIf="caso">
 
+  <!-- AVISO: otra persona modificó este caso -->
+  <div class="aviso-cambio" *ngIf="cambioRemoto">
+    <span>
+      ⚠️ <strong>{{ cambioRemoto.usuario }}</strong> {{ describir(cambioRemoto) }}.
+      Lo que ves aquí puede estar desactualizado.
+    </span>
+    <button type="button" (click)="recargar()">Ver cambios</button>
+  </div>
+
   <div class="card-caso" id="contenidoPDF">
 
     <!-- HEADER -->
@@ -13,6 +22,12 @@
           👤
           {{ caso.cliente?.nombres }}
           {{ caso.cliente?.apellidos }}
+        </p>
+
+        <p class="meta">
+          <span class="badge-conf" *ngIf="caso.confidencial">🔒 Confidencial</span>
+          <span *ngIf="caso.abogadoResponsable">⚖️ Responsable: <strong>{{ caso.abogadoResponsable }}</strong></span>
+          <span *ngIf="!caso.abogadoResponsable">⚖️ Sin abogado responsable</span>
         </p>
 
       </div>
@@ -59,6 +74,57 @@
 
     </div>
 
+    <!-- DATOS JUDICIALES -->
+    <div class="info-grid judicial">
+
+      <div class="info-item">
+        <span class="label">Número de proceso</span>
+        <span class="value">{{ caso.numeroProceso || '—' }}</span>
+      </div>
+
+      <div class="info-item">
+        <span class="label">Juzgado / unidad judicial</span>
+        <span class="value">{{ caso.juzgado || '—' }}</span>
+      </div>
+
+      <div class="info-item">
+        <span class="label">Materia</span>
+        <span class="value">{{ caso.materia || '—' }}</span>
+      </div>
+
+      <div class="info-item">
+        <span class="label">Tipo de acción</span>
+        <span class="value">{{ caso.tipoAccion || '—' }}</span>
+      </div>
+
+      <div class="info-item">
+        <span class="label">Contraparte</span>
+        <span class="value">{{ caso.contraparte || '—' }}</span>
+      </div>
+
+    </div>
+
+    <!-- ACCIONES RÁPIDAS -->
+    <div class="acciones">
+
+      <button type="button" class="btn-sec" *ngIf="caso.numeroProceso" (click)="consultarEsatje()"
+              title="Copia el número y abre el portal de consulta de procesos judiciales">
+        🔎 Consultar en eSATJE
+      </button>
+
+      <button type="button" class="btn-sec" *ngIf="caso.cliente?.telefono" (click)="enviarWhatsapp()">
+        💬 WhatsApp al cliente
+      </button>
+
+      <a class="btn-sec" [routerLink]="['/casos/editar', caso.id]">✏️ Editar datos del caso</a>
+
+      <ng-container *ngIf="esAdminOAbogado && iaDisponible">
+        <button type="button" class="btn-ia" [disabled]="iaOcupada" (click)="resumirConIa()">✨ Resumir con IA</button>
+        <button type="button" class="btn-ia" [disabled]="iaOcupada" (click)="redactarConIa()">✨ Redactar borrador</button>
+      </ng-container>
+
+    </div>
+
     <!-- CAMBIAR ESTADO -->
     <div class="campo">
 
@@ -93,6 +159,23 @@
 
       </textarea>
 
+    </div>
+
+    <!-- DOCUMENTOS -->
+    <app-caso-documentos [casoId]="caso.id" [puedeEliminar]="esAdminOAbogado"></app-caso-documentos>
+
+    <!-- HONORARIOS Y PAGOS (solo administrador y abogado) -->
+    <app-caso-finanzas *ngIf="esAdminOAbogado" [casoId]="caso.id" [puedeFijar]="puedeGestionar"></app-caso-finanzas>
+
+    <!-- HISTORIAL -->
+    <div class="historial" *ngIf="historial.length > 0">
+      <h4>🕘 Historial del caso</h4>
+      <ul>
+        <li *ngFor="let a of historial">
+          <strong>{{ a.usuario }}</strong> {{ describir(a) }}
+          <small>— {{ a.fecha | date:'dd/MM/yyyy HH:mm' }}</small>
+        </li>
+      </ul>
     </div>
 
     <!-- BOTÓN -->

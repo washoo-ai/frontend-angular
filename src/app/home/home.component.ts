@@ -1,9 +1,12 @@
 import {
   Component,
   Inject,
+  OnDestroy,
   OnInit,
   PLATFORM_ID
 } from '@angular/core';
+
+import { Subject, takeUntil } from 'rxjs';
 
 import {
   CommonModule,
@@ -36,6 +39,8 @@ from '../services/evento.service';
 import { NotificacionService }
 from '../services/notificacion.service';
 import Swal from 'sweetalert2';
+import { AuthService } from '../core/auth.service';
+import { diasHasta } from '../utils/fechas';
 
 @Component({
   selector: 'app-home',
@@ -53,7 +58,9 @@ import Swal from 'sweetalert2';
   styleUrls: ['./home.component.scss']
 })
 
-export class HomeComponent implements OnInit {
+export class HomeComponent implements OnInit, OnDestroy {
+
+  private destroy$ = new Subject<void>();
 
   usuario = '';
 
@@ -78,6 +85,10 @@ export class HomeComponent implements OnInit {
   notificaciones:any[] = [];
 
   casoSeleccionado: any = null;
+
+  notaClave = '';
+
+  notaTitulo = '';
 
   nuevoEvento = {
 
@@ -122,7 +133,9 @@ export class HomeComponent implements OnInit {
 
     private notificacionService: NotificacionService,
 
-    private eventoService: EventoService
+    private eventoService: EventoService,
+
+    private authService: AuthService
 
   ) {}
 ngOnInit(): void {
@@ -137,9 +150,23 @@ ngOnInit(): void {
 
   // Escuchar notificaciones
   this.notificacionService.notificaciones$
+    .pipe(takeUntil(this.destroy$))
     .subscribe(data => {
 
       this.notificaciones = data;
+
+    });
+
+  // Alguien del equipo cambió datos: se recarga el tablero y el calendario
+  this.notificacionService.datosCambiaron$
+    .pipe(takeUntil(this.destroy$))
+    .subscribe(() => {
+
+      this.cargarResumenCasos();
+
+      this.cargarFechas();
+
+      this.cargarEventos();
 
     });
 
@@ -150,15 +177,25 @@ ngOnInit(): void {
   this.cargarEventos();
 
 }
+  ngOnDestroy(): void {
+
+    this.destroy$.next();
+
+    this.destroy$.complete();
+
+    if (this.calendar) {
+      this.calendar.destroy();
+    }
+
+  }
+
   // =========================================
   // LOGOUT
   // =========================================
 
   logout(): void {
 
-    localStorage.removeItem('token');
-
-    localStorage.removeItem('usuario');
+    this.authService.logout();
 
     this.router.navigate(['/login']);
 
@@ -184,11 +221,21 @@ ngOnInit(): void {
     );
 
   }
-       abrirCaso(id: number): void {
+  abrirCaso(id: number): void {
 
     this.mostrarNotificaciones = false;
 
     this.router.navigate(['/caso', id]);
+
+  }
+
+  abrirNotificacion(n: any): void {
+
+    const idCaso = n.evento ? n.casoId : n.id;
+
+    if (idCaso) {
+      this.abrirCaso(idCaso);
+    }
 
   }
   // =========================================
@@ -323,6 +370,9 @@ ngOnInit(): void {
 
         this.cargarEventos();
 
+        // El menú superior (campana y eventos) también debe actualizarse
+        this.notificacionService.solicitarRefresco();
+
         // Limpiar formulario
         this.nuevoEvento = {
           titulo: '',
@@ -389,6 +439,10 @@ ngOnInit(): void {
       document.getElementById('calendar');
 
     if (!calendarEl) return;
+
+    if (this.calendar) {
+      this.calendar.destroy();
+    }
 
     calendarEl.innerHTML = '';
 
@@ -469,8 +523,8 @@ ngOnInit(): void {
 
       eventDidMount: (info) => {
 
-        const id =
-          info.event.extendedProps?.['id'];
+        const clave =
+          `${info.event.extendedProps?.['tipo']}-${info.event.extendedProps?.['id']}`;
 
         let tooltip:
           HTMLDivElement | null = null;
@@ -485,7 +539,7 @@ ngOnInit(): void {
                 || '{}'
               );
 
-            const nota = notas[id];
+            const nota = notas[clave];
 
             if (!nota) return;
 
@@ -556,12 +610,15 @@ ngOnInit(): void {
 
   abrirNota(event: any): void {
 
-    const id =
-      event.extendedProps?.id;
+    const tipo = event.extendedProps?.tipo;
+
+    const id = event.extendedProps?.id;
+
+    this.notaClave = `${tipo}-${id}`;
+
+    this.notaTitulo = event.title ?? '';
 
     this.modalNota = true;
-
-    this.casoSeleccionado = id;
 
     const notas =
       JSON.parse(
@@ -570,7 +627,7 @@ ngOnInit(): void {
       );
 
     this.notaTexto =
-      notas[id] || '';
+      notas[this.notaClave] || '';
 
   }
 
@@ -582,7 +639,7 @@ ngOnInit(): void {
         || '{}'
       );
 
-    notas[this.casoSeleccionado] =
+    notas[this.notaClave] =
       texto;
 
     localStorage.setItem(
@@ -600,7 +657,9 @@ ngOnInit(): void {
 
     this.notaTexto = '';
 
-    this.casoSeleccionado = null;
+    this.notaClave = '';
+
+    this.notaTitulo = '';
 
   }
 
@@ -646,18 +705,7 @@ ngOnInit(): void {
     fecha: string
   ): number {
 
-    const hoy = new Date();
-
-    const limite = new Date(fecha);
-
-    const diff =
-      limite.getTime()
-      -
-      hoy.getTime();
-
-    return Math.ceil(
-      diff / (1000 * 60 * 60 * 24)
-    );
+    return diasHasta(fecha) ?? 0;
 
   }
 

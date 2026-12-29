@@ -23,7 +23,20 @@
       <span class="tooltip-text">Finalizados</span>
     </button>
 
+    <button class="sidebar-btn" (click)="irATerminos()">
+      <span class="material-icons">calculate</span>
+      <span class="tooltip-text">Términos y plazos</span>
+    </button>
 
+    <button class="sidebar-btn" (click)="irACuenta()">
+      <span class="material-icons">account_circle</span>
+      <span class="tooltip-text">Mi cuenta</span>
+    </button>
+
+    <button class="sidebar-btn" *ngIf="esAdmin" (click)="irAUsuarios()">
+      <span class="material-icons">manage_accounts</span>
+      <span class="tooltip-text">Usuarios</span>
+    </button>
 
   </aside>
 
@@ -39,6 +52,8 @@
 
       <div class="topbar-right">
 
+        <span class="usuario-actual">👤 {{ username }}</span>
+
         <!-- EVENTOS -->
         <div class="dropdown-wrapper">
 
@@ -48,12 +63,8 @@
 
             <span class="material-icons">event</span>
 
-            <span
-              class="badge"
-              *ngIf="eventos.length > 0">
-
-              {{ eventos.length }}
-
+            <span class="badge" *ngIf="eventosProximos.length > 0">
+              {{ eventosProximos.length }}
             </span>
 
           </button>
@@ -64,12 +75,12 @@
             class="notif-dropdown"
             (click)="$event.stopPropagation()">
 
-            <div *ngIf="eventos.length === 0">
-              No hay eventos
+            <div *ngIf="eventosProximos.length === 0">
+              No hay eventos próximos
             </div>
 
             <div
-              *ngFor="let evento of eventos"
+              *ngFor="let evento of eventosProximos"
               class="notif-item evento-item">
 
               <strong>{{ evento.titulo }}</strong>
@@ -90,10 +101,7 @@
 
               <button
                 class="btn-eliminar"
-                (click)="eliminarEvento({
-                  tipo: 'evento',
-                  data: evento
-                })">
+                (click)="eliminarEvento({ tipo: 'evento', data: evento })">
 
                 Eliminar
 
@@ -112,16 +120,10 @@
             class="icon-btn"
             (click)="toggleNotificaciones(); $event.stopPropagation()">
 
-            <span class="material-icons">
-              notifications
-            </span>
+            <span class="material-icons">notifications</span>
 
-            <span
-              class="badge"
-              *ngIf="notificaciones.length > 0">
-
-              {{ notificaciones.length }}
-
+            <span class="badge" *ngIf="cantidadNoVistas > 0">
+              {{ cantidadNoVistas }}
             </span>
 
           </button>
@@ -132,15 +134,39 @@
             class="notif-dropdown"
             (click)="$event.stopPropagation()">
 
-            <div *ngIf="notificaciones.length === 0">
+            <div *ngIf="notificaciones.length === 0 && actividades.length === 0">
               No hay notificaciones
+            </div>
+
+            <!-- CAMBIOS DEL EQUIPO -->
+            <div class="notif-seccion" *ngIf="actividades.length > 0">
+              👥 Cambios del equipo
+            </div>
+
+            <div
+              *ngFor="let a of actividades"
+              class="notif-item actividad"
+              [class.resaltada]="a.resaltada"
+              (click)="abrirActividad(a)">
+
+              <strong>{{ a.usuario }}</strong> {{ describir(a) }}
+
+              <br>
+
+              <small>🕒 {{ a.fecha | date:'dd/MM/yyyy HH:mm' }}</small>
+
+            </div>
+
+            <!-- VENCIMIENTOS Y EVENTOS -->
+            <div class="notif-seccion" *ngIf="notificaciones.length > 0">
+              ⏰ Vencimientos y eventos
             </div>
 
             <div
               *ngFor="let caso of notificaciones"
               class="notif-item"
               [ngClass]="caso.tipo"
-              (click)="abrirCaso(caso.id)">
+              (click)="abrirNotificacion(caso)">
 
               <strong>{{ caso.titulo }}</strong>
 
@@ -164,12 +190,8 @@
         </div>
 
         <!-- CERRAR SESION -->
-        <button
-          class="btn-logout"
-          (click)="logout()">
-
+        <button class="btn-logout" (click)="logout()">
           Cerrar Sesión
-
         </button>
 
       </div>

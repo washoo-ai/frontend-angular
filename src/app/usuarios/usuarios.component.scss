@@ -1,0 +1,124 @@
+.container {
+  padding: 24px;
+}
+
+.header h2 {
+  margin: 0 0 8px;
+  color: #0d1b3d;
+}
+
+.ayuda {
+  color: #5b6b8c;
+  margin: 0 0 16px;
+}
+
+.nuevo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 20px;
+
+  input, select {
+    padding: 10px 12px;
+    border: 1px solid #c9d1e3;
+    border-radius: 6px;
+    font-size: 14px;
+  }
+
+  button {
+    background: #0a2a66;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 16px;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  }
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+
+  th, td {
+    padding: 12px 14px;
+    text-align: left;
+    border-bottom: 1px solid #e6eaf3;
+  }
+
+  th {
+    background: #0d1b3d;
+    color: #fff;
+  }
+
+  td button {
+    margin-right: 8px;
+    padding: 6px 10px;
+    border: none;
+    border-radius: 5px;
+    background: #0a2a66;
+    color: #fff;
+    cursor: pointer;
+
+    &.delete {
+      background: #c62828;
+    }
+  }
+}
+
+.yo {
+  color: #5b6b8c;
+  font-size: 12px;
+}
+
+.roles {
+  margin: 0 0 16px;
+  padding-left: 20px;
+  color: #475569;
+  font-size: 14px;
+}
+
+table td button.aviso {
+  background: #ef6c00;
+}
+
+.panel {
+  margin-top: 28px;
+  padding: 16px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+
+  h3 {
+    margin: 0 0 6px;
+    color: #0d1b3d;
+  }
+
+  button {
+    background: #0a2a66;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 9px 16px;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  }
+
+  code {
+    background: #eceff1;
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+}

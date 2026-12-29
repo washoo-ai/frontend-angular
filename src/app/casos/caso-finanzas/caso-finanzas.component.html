@@ -1,0 +1,75 @@
+<section class="bloque">
+
+  <h4>💰 Honorarios y pagos</h4>
+
+  <p class="error" *ngIf="error">{{ error }}</p>
+
+  <ng-container *ngIf="datos">
+
+    <div class="resumen">
+
+      <div class="tarjeta">
+        <span class="etiqueta">Honorarios pactados</span>
+        <strong>{{ datos.honorariosPactados === null ? 'Sin definir' : (datos.honorariosPactados | currency:'USD':'symbol':'1.2-2') }}</strong>
+        <button type="button" class="link" *ngIf="puedeFijar" (click)="fijarHonorarios()">
+          {{ datos.honorariosPactados === null ? 'Definir' : 'Cambiar' }}
+        </button>
+      </div>
+
+      <div class="tarjeta">
+        <span class="etiqueta">Abonos recibidos</span>
+        <strong>{{ datos.totalAbonos | currency:'USD':'symbol':'1.2-2' }}</strong>
+      </div>
+
+      <div class="tarjeta" [class.alerta]="datos.saldo !== null && datos.saldo > 0" [class.ok]="datos.saldo !== null && datos.saldo <= 0">
+        <span class="etiqueta">Saldo por cobrar</span>
+        <strong>{{ datos.saldo === null ? '—' : (datos.saldo | currency:'USD':'symbol':'1.2-2') }}</strong>
+      </div>
+
+      <div class="tarjeta">
+        <span class="etiqueta">Gastos del caso</span>
+        <strong>{{ datos.totalGastos | currency:'USD':'symbol':'1.2-2' }}</strong>
+      </div>
+
+    </div>
+
+    <form class="nuevo" (ngSubmit)="registrar()">
+      <select [(ngModel)]="nuevo.tipo" name="tipo">
+        <option value="ABONO">Abono del cliente</option>
+        <option value="GASTO">Gasto del caso</option>
+      </select>
+      <input type="number" min="0.01" step="0.01" placeholder="Monto (USD)" [(ngModel)]="nuevo.monto" name="monto" />
+      <input type="date" [(ngModel)]="nuevo.fecha" name="fecha" />
+      <input type="text" placeholder="Concepto" maxlength="255" [(ngModel)]="nuevo.concepto" name="concepto" />
+      <input type="text" placeholder="N° factura (opcional)" maxlength="50" [(ngModel)]="nuevo.numeroFactura" name="numeroFactura" />
+      <button type="submit" [disabled]="guardando">+ Registrar</button>
+    </form>
+
+    <p class="nota">El número de factura es solo una referencia: el sistema no emite facturas electrónicas.</p>
+
+    <table *ngIf="datos.pagos.length > 0">
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Tipo</th>
+          <th>Concepto</th>
+          <th>Factura</th>
+          <th class="der">Monto</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let p of datos.pagos">
+          <td>{{ formatoFecha(p.fecha) }}</td>
+          <td>{{ p.tipo === 'ABONO' ? 'Abono' : 'Gasto' }}</td>
+          <td>{{ p.concepto }}</td>
+          <td>{{ p.numeroFactura }}</td>
+          <td class="der">{{ p.monto | currency:'USD':'symbol':'1.2-2' }}</td>
+          <td><button type="button" class="eliminar" (click)="eliminar(p.id)">✖</button></td>
+        </tr>
+      </tbody>
+    </table>
+
+  </ng-container>
+
+</section>

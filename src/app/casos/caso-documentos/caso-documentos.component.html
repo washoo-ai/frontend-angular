@@ -1,0 +1,27 @@
+<section class="bloque">
+
+  <div class="bloque-titulo">
+    <h4>📎 Documentos</h4>
+
+    <label class="btn-subir" [class.deshabilitado]="subiendo">
+      {{ subiendo ? 'Subiendo...' : '+ Subir archivo' }}
+      <input type="file" [accept]="aceptar" (change)="alElegirArchivo($event)" [disabled]="subiendo" hidden />
+    </label>
+  </div>
+
+  <p class="vacio" *ngIf="documentos.length === 0">
+    Aún no hay documentos. Puedes adjuntar PDF, Word, Excel, imágenes y más (máximo 10 MB por archivo).
+  </p>
+
+  <ul *ngIf="documentos.length > 0">
+    <li *ngFor="let d of documentos">
+      <div class="info">
+        <a (click)="descargar(d)" title="Descargar">{{ d.nombre }}</a>
+        <small>{{ tamano(d.tamano) }} · {{ d.subidoPor }} · {{ d.fecha | date:'dd/MM/yyyy HH:mm' }}</small>
+      </div>
+
+      <button type="button" class="eliminar" *ngIf="puedeEliminar" (click)="eliminar(d)">Eliminar</button>
+    </li>
+  </ul>
+
+</section>

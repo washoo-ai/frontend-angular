@@ -1,653 +1,506 @@
-import { DatePipe } from '@angular/common';
-import {
-  Component,
-  HostListener,
-  OnInit
-} from '@angular/core';
-
-import {
-  Router,
-  RouterOutlet
-} from '@angular/router';
-
-import { CommonModule }
-from '@angular/common';
-
-import { ActivatedRoute }
-from '@angular/router';
-
-import { FormsModule }
- from '@angular/forms';
-
-import { CasoService }
-from 'clientes/services/caso.service';
-
-import { EventoService }
-from '../../services/evento.service';
-import { NotificacionService } from 'services/notificacion.service';
+import { CommonModule, DatePipe } from '@angular/common';
+import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterOutlet } from '@angular/router';
+import { Subject, finalize, interval, takeUntil, timer } from 'rxjs';
 import Swal from 'sweetalert2';
+
+import { CasoService } from 'clientes/services/caso.service';
+import { AuthService } from '../../core/auth.service';
+import { ActividadVista, Actividad } from '../../models/actividad.model';
+import { ActividadService } from '../../services/actividad.service';
+import { EventoService } from '../../services/evento.service';
+import { NotificacionService } from '../../services/notificacion.service';
+import { describirActividad } from '../../utils/actividad';
+import { diasDesde, diasHasta } from '../../utils/fechas';
 
 @Component({
   selector: 'app-main',
-
   standalone: true,
-
- imports: [
-  RouterOutlet,
-  DatePipe,
-  CommonModule,
-  FormsModule
-],
-
+  imports: [RouterOutlet, DatePipe, CommonModule, FormsModule],
   templateUrl: './main.component.html',
-
   styleUrls: ['./main.component.scss']
 })
-
-export class MainComponent
-implements OnInit {
+export class MainComponent implements OnInit, OnDestroy {
 
   // ======================================
-  // VARIABLES
+  // ESTADO
   // ======================================
 
   menuOpen = false;
-
   mostrarNotificaciones = false;
-  
-  mostrarModalEvento = false;
-
   mostrarEventos = false;
 
+  username = '';
+  esAdmin = false;
+
+  /** Alertas de vencimiento y eventos próximos */
   notificaciones: any[] = [];
 
-  casos: any[] = [];
+  /** Cambios hechos por otros usuarios (casi en tiempo real) */
+  actividades: ActividadVista[] = [];
 
   todosLosCasos: any[] = [];
-
   eventos: any[] = [];
+  eventosProximos: any[] = [];
 
-  ultimaCantidadNotificaciones = 0;
-  
-  notificacionesVistas: string[] = [];
-
+  /** Número de la campana = alertas no vistas + cambios del equipo no vistos */
   cantidadNoVistas = 0;
 
-  nuevoEvento = {
+  private notificacionesVistas = new Set<string>();
+  private cantidadAlertasNoVistas = 0;
+  private ultimaCantidadAlertas = 0;
+  private ultimoActividadId = 0;
 
-    id: null,
-
-    titulo: '',
-
-    descripcion: '',
-
-    fecha: '',
-
-    hora: '',
-
-    tipo: 'AUDIENCIA',
-
-    estado: 'PENDIENTE'
-
-  };
-  // ======================================
-  // CONSTRUCTOR
-  // ======================================
+  private sondeoEnCurso = false;
+  private destroy$ = new Subject<void>();
 
   constructor(
-
     private router: Router,
-
     private casoService: CasoService,
-
-    private route: ActivatedRoute,
-
+    private eventoService: EventoService,
     private notificacionService: NotificacionService,
-
-    private eventoService: EventoService
-
+    private actividadService: ActividadService,
+    private authService: AuthService
   ) {}
 
-
-
-  username = localStorage.getItem('username') || 'Usuario';
-
-get usuarioIniciales(): string {
-  return this.username
-    .split(' ')
-    .map(x => x[0])
-    .join('')
-    .substring(0, 2)
-    .toUpperCase();
-}
-
-
   // ======================================
-  // INIT
+  // INIT / DESTROY
   // ======================================
 
   ngOnInit(): void {
 
-    this.cargarCasos();
+    this.username = this.authService.getUsername();
+    this.esAdmin = this.authService.esAdmin();
 
-    this.cargarEventos();
+    // Primero se saben las alertas ya vistas (guardadas en el servidor), luego se cargan los datos
+    this.actividadService.vistas().subscribe({
+      next: (claves) => {
+        this.notificacionesVistas = new Set(claves);
+        this.cargarTodo();
+      },
+      error: () => this.cargarTodo()
+    });
 
+    // Un caso se guardó/eliminó en esta sesión
     this.casoService.notificacion$
-      .subscribe(() => {
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(() => this.cargarCasos());
 
-        this.cargarCasos();
+    // Una pantalla pidió recargar (por ejemplo, se creó un evento en el calendario)
+    this.notificacionService.refresco$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(() => this.cargarTodo());
 
+    // Cambios del equipo: consulta cada 10 segundos (solo con la pestaña visible)
+    this.sondear();
+    timer(10000, 10000)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(() => this.sondear());
 
-      const vistasGuardadas =
-      localStorage.getItem('notificacionesVistas');
+    // Recalcula días restantes cada 5 minutos (por si la pantalla queda abierta pasada la medianoche)
+    interval(5 * 60 * 1000)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(() => this.actualizarNotificaciones());
+  }
 
-      if (vistasGuardadas) {
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+    document.title = 'System Lux';
+  }
 
-        this.notificacionesVistas =
-            JSON.parse(vistasGuardadas);
-
-}
-
-      });
-
+  // Al volver a la pestaña, se consulta de inmediato
+  @HostListener('document:visibilitychange')
+  alCambiarVisibilidad(): void {
+    if (document.visibilityState === 'visible') {
+      this.sondear();
+    }
   }
 
   // ======================================
-  // LOGOUT
+  // SESIÓN Y NAVEGACIÓN
   // ======================================
 
   logout(): void {
-
-    localStorage.removeItem('token');
-
+    this.authService.logout();
     this.router.navigate(['/login']);
-
   }
 
-  // ======================================
-  // NAVEGACIÓN
-  // ======================================
-
   irHome(): void {
-
     this.router.navigate(['/home']);
-
   }
 
   irAClientes(): void {
-
     this.router.navigate(['/clientes']);
-
   }
 
-  irACasos(estado?: string) {
-
-  if (estado) {
-
-    this.router.navigate(
-      ['/casos'],
-      {
-        queryParams: {
-          estado: estado
-        }
-      }
-    );
-
-  } else {
-
-    this.router.navigate(['/casos']);
-
+  irAUsuarios(): void {
+    this.router.navigate(['/usuarios']);
   }
 
-}
+  irATerminos(): void {
+    this.router.navigate(['/terminos']);
+  }
 
+  irACuenta(): void {
+    this.router.navigate(['/cuenta']);
+  }
+
+  irACasos(estado?: string): void {
+    if (estado) {
+      this.router.navigate(['/casos'], { queryParams: { estado } });
+    } else {
+      this.router.navigate(['/casos']);
+    }
+  }
 
   abrirCaso(id: number): void {
-
     this.mostrarNotificaciones = false;
-
     this.router.navigate(['/caso', id]);
-
   }
 
   // ======================================
-  // MENÚ
+  // MENÚS
   // ======================================
 
   toggleMenu(): void {
-
     this.menuOpen = !this.menuOpen;
-
   }
 
   cerrarMenu(event: any): void {
+    const elemento = event.target as HTMLElement;
 
-    const elemento =
-      event.target as HTMLElement;
-
-    if (
-      elemento.closest('form') ||
-      elemento.closest('button')
-    ) {
+    if (elemento.closest('form') || elemento.closest('button')) {
       return;
     }
 
     this.menuOpen = false;
-
   }
 
-  // ======================================
-  // NOTIFICACIONES
-  // ======================================
-
   toggleNotificaciones(): void {
+    this.mostrarNotificaciones = !this.mostrarNotificaciones;
 
-    this.mostrarNotificaciones =
-      !this.mostrarNotificaciones;
-
+    if (this.mostrarNotificaciones) {
+      this.marcarComoVistas();
+    } else {
+      this.limpiarResaltado();
+    }
   }
 
   toggleEventos(): void {
-
-    this.mostrarEventos =
-      !this.mostrarEventos;
-
+    this.mostrarEventos = !this.mostrarEventos;
   }
-
-  // ======================================
-  // CERRAR TODO
-  // ======================================
 
   @HostListener('document:click')
   cerrarTodo(): void {
-
     this.menuOpen = false;
-
-    this.mostrarNotificaciones = false;
-
     this.mostrarEventos = false;
 
+    if (this.mostrarNotificaciones) {
+      this.mostrarNotificaciones = false;
+      this.limpiarResaltado();
+    }
   }
 
   // ======================================
-  // CARGAR CASOS
+  // CARGA DE DATOS
   // ======================================
 
-cargarCasos(): void {
+  private cargarTodo(): void {
+    this.cargarCasos();
+    this.cargarEventos();
+  }
 
-  const estado =
-    this.route.snapshot.queryParamMap.get('estado');
-
-  this.casoService
-    .listar()
-    .subscribe({
-
+  cargarCasos(): void {
+    this.casoService.listar().subscribe({
       next: (data) => {
-
-  this.todosLosCasos = data;
-
-  if (estado) {
-
-    this.casos =
-      data.filter(
-        c => c.estado === estado
-      );
-
-  } else {
-
-    this.casos = data;
-
-  }
-
-  this.actualizarNotificaciones();
-
-},
-
-      error: (err) => {
-
-        console.error(err);
-
-      }
-
+        this.todosLosCasos = data;
+        this.actualizarNotificaciones();
+      },
+      error: (err) => console.error(err)
     });
-
-}
-
-  // ======================================
-  // CARGAR EVENTOS
-  // ======================================
+  }
 
   cargarEventos(): void {
+    this.eventoService.listar().subscribe({
+      next: (data) => {
+        this.eventos = data;
 
-    this.eventoService
-      .listar()
-      .subscribe({
+        this.eventosProximos = data
+          .filter(e => (diasHasta(e.fecha) ?? -1) >= 0)
+          .sort((a, b) => (a.fecha + (a.hora ?? '')).localeCompare(b.fecha + (b.hora ?? '')));
 
-        next: (data) => {
-
-          this.eventos = data;
-
-          this.actualizarNotificaciones();
-
-        },
-
-        error: (err) => {
-
-          console.error(err);
-
-        }
-
-      });
-
+        this.actualizarNotificaciones();
+      },
+      error: (err) => console.error(err)
+    });
   }
 
   // ======================================
-  // ACTUALIZAR NOTIFICACIONES
+  // CAMBIOS DEL EQUIPO (casi en tiempo real)
   // ======================================
+
+  private sondear(): void {
+    if (document.visibilityState === 'hidden' || this.sondeoEnCurso) {
+      return;
+    }
+
+    this.sondeoEnCurso = true;
+
+    this.actividadService.pendientes()
+      .pipe(finalize(() => this.sondeoEnCurso = false))
+      .subscribe({
+        next: (r) => {
+          this.ultimoActividadId = r.ultimoId;
+
+          const conocidos = new Set(this.actividades.map(a => a.id));
+          const nuevas = r.items.filter(a => !conocidos.has(a.id));
+
+          if (nuevas.length === 0) {
+            return;
+          }
+
+          // Las más recientes arriba; el panel conserva las últimas 30
+          const vistas: ActividadVista[] = nuevas
+            .map(a => ({ ...a, nueva: true }))
+            .reverse();
+
+          this.actividades = [...vistas, ...this.actividades].slice(0, 30);
+
+          // Si el panel está abierto, se consideran vistas al instante
+          if (this.mostrarNotificaciones) {
+            this.marcarComoVistas();
+          } else {
+            this.recalcularContador();
+          }
+
+          this.avisarCambios(nuevas);
+
+          // Se recargan los datos y se avisa a las pantallas abiertas (inicio, lista, detalle)
+          this.cargarTodo();
+          this.notificacionService.emitirCambiosRemotos(nuevas);
+        },
+        // Servidor dormido o sin red: se reintenta en el siguiente ciclo
+        error: () => {}
+      });
+  }
+
+  private avisarCambios(nuevas: Actividad[]): void {
+    const texto = nuevas.length === 1
+      ? `${nuevas[0].usuario} ${describirActividad(nuevas[0])}`
+      : `${nuevas.length} cambios del equipo. Abre la campana para verlos.`;
+
+    Swal.fire({
+      icon: 'info',
+      title: '🔔 Cambio en el sistema',
+      text: texto,
+      toast: true,
+      position: 'top-end',
+      showConfirmButton: false,
+      timer: 8000,
+      timerProgressBar: true
+    });
+  }
+
+  describir(a: Actividad): string {
+    return describirActividad(a);
+  }
+
+  abrirActividad(a: Actividad): void {
+    if (a.casoId && a.accion !== 'ELIMINADO') {
+      this.abrirCaso(a.casoId);
+    }
+  }
+
+  // ======================================
+  // ALERTAS DE VENCIMIENTO
+  // ======================================
+
+  private clave(n: any): string {
+    return `${n.tipo}-${n.id}`;
+  }
 
   actualizarNotificaciones(): void {
 
-    const hoy = new Date();
+    const lista: any[] = [];
 
-    this.notificaciones = [];
-
-    // ==================================
-    // CASOS
-    // ==================================
-
+    // CASOS (una sola alerta por caso: la más grave)
     this.todosLosCasos.forEach((caso: any) => {
 
-
-       if (caso.estado === 'FINALIZADO') {
-    return;
-  }
-
-      const limite =
-        new Date(caso.fechaLimite);
-
-      const inicio =
-        new Date(caso.fechaInicio);
-
-      const diasParaVencer =
-        (limite.getTime() - hoy.getTime())
-        /
-        (1000 * 60 * 60 * 24);
-
-      const diasSinMovimiento =
-        (hoy.getTime() - inicio.getTime())
-        /
-        (1000 * 60 * 60 * 24);
-
-      // 🔴 CRÍTICO
-      if (diasParaVencer < -15) {
-
-        this.notificaciones.push({
-
-          ...caso,
-
-          tipo: 'critico',
-
-          mensaje: '🔴 Caso crítico'
-
-        });
-
+      if (caso.estado === 'FINALIZADO') {
+        return;
       }
 
-      // ⚠️ VENCIDO
-      else if (diasParaVencer < 0) {
+      const diasParaVencer = diasHasta(caso.fechaLimite);
 
-        this.notificaciones.push({
+      // "Sin movimiento" = días desde la última modificación real (o desde el inicio si nunca se editó)
+      const diasSinMovimiento = diasDesde(caso.fechaActualizacion ?? caso.fechaInicio);
 
-          ...caso,
+      let tipo = '';
+      let mensaje = '';
 
-          tipo: 'vencido',
-
-          mensaje: '⚠️ Caso vencido'
-
-        });
-
+      if (diasParaVencer !== null && diasParaVencer < -15) {
+        tipo = 'critico';
+        mensaje = '🔴 Caso crítico';
+      } else if (diasParaVencer !== null && diasParaVencer < 0) {
+        tipo = 'vencido';
+        mensaje = '⚠️ Caso vencido';
+      } else if (diasParaVencer !== null && diasParaVencer <= 3) {
+        tipo = 'proximo';
+        mensaje = '🟡 Caso por vencer';
+      } else if (diasSinMovimiento !== null && diasSinMovimiento > 8) {
+        tipo = 'sin-movimiento';
+        mensaje = '🔵 Caso sin movimiento';
       }
 
-      // 🟡 PRÓXIMO
-      else if (diasParaVencer <= 3) {
-
-        this.notificaciones.push({
-
-          ...caso,
-
-          tipo: 'proximo',
-
-          mensaje: '🟡 Caso por vencer'
-
-        });
-
+      if (tipo) {
+        lista.push({ ...caso, tipo, mensaje });
       }
-
-      // 🔵 SIN MOVIMIENTO
-      else if (
-
-        diasSinMovimiento > 8
-
-        &&
-
-        caso.estado !== 'FINALIZADO'
-
-      ) {
-
-        this.notificaciones.push({
-
-          ...caso,
-
-          tipo: 'sin-movimiento',
-
-          mensaje:
-            '🔵 Caso sin movimiento'
-
-        });
-
-      }
-
     });
 
-    // ==================================
-    // EVENTOS
-    // ==================================
-
+    // EVENTOS (hoy y los próximos 2 días)
     this.eventos.forEach((evento: any) => {
 
-      const fechaEvento =
-        new Date(evento.fecha);
+      const dias = diasHasta(evento.fecha);
 
-      const diasEvento =
-        (fechaEvento.getTime() - hoy.getTime())
-        /
-        (1000 * 60 * 60 * 24);
-
-      // 🔔 EVENTO PRÓXIMO
-      if (
-        diasEvento <= 2 &&
-        diasEvento >= 0
-      ) {
-
-        this.notificaciones.push({
-
+      if (dias !== null && dias >= 0 && dias <= 2) {
+        lista.push({
+          id: evento.id,
           titulo: evento.titulo,
-
-          mensaje:
-            '📅 Evento próximo',
-
+          mensaje: '📅 Evento próximo',
           fechaLimite: evento.fecha,
-
           tipo: 'evento',
-
-          color:
-            evento.tipo === 'AUDIENCIA'
-              ? '#c62828'
-              : '#1565c0',
-
-          evento: true
-
+          color: evento.tipo === 'AUDIENCIA' ? '#c62828' : '#1565c0',
+          evento: true,
+          casoId: evento.caso?.id ?? null,
+          cliente: evento.caso?.cliente ?? null
         });
-
       }
-
     });
 
-    // ==================================
-    // ORDENAR
-    // ==================================
+    lista.sort((a, b) => (a.fechaLimite ?? '').localeCompare(b.fechaLimite ?? ''));
 
-    this.notificaciones.sort(
-      (a: any, b: any) => {
+    this.notificaciones = lista;
 
-        return (
-          new Date(a.fechaLimite).getTime()
-          -
-          new Date(b.fechaLimite).getTime()
-        );
+    this.recalcularContador();
 
-      }
-    );
+    // Aviso solo cuando hay MÁS alertas sin ver que antes
+    if (this.cantidadAlertasNoVistas > this.ultimaCantidadAlertas) {
+      Swal.fire({
+        icon: 'info',
+        title: '⏰ Alertas de vencimiento',
+        text: `Tienes ${this.cantidadAlertasNoVistas} alertas nuevas`,
+        toast: true,
+        position: 'top-end',
+        showConfirmButton: false,
+        timer: 3000
+      });
+    }
 
-    // ==================================
-    // ALERTA
-    // ==================================
+    this.ultimaCantidadAlertas = this.cantidadAlertasNoVistas;
 
-   const nuevas = this.notificaciones.filter(
-  n => !this.notificacionesVistas.includes(
-    `${n.id}-${n.tipo}`
-  )
-);
+    this.notificacionService.setNotificaciones(this.notificaciones);
+  }
 
-this.cantidadNoVistas = nuevas.length;
+  abrirNotificacion(n: any): void {
+    const idCaso = n.evento ? n.casoId : n.id;
 
-if (nuevas.length > 0) {
-
-  Swal.fire({
-    icon: 'info',
-    title: '🔔 Nuevas notificaciones',
-    text: `Tienes ${nuevas.length} notificaciones nuevas`,
-    toast: true,
-    position: 'top-end',
-    showConfirmButton: false,
-    timer: 1000
-  });
-
-}
-
-      this.notificacionService.setNotificaciones(
-    this.notificaciones)
-
+    if (idCaso) {
+      this.abrirCaso(idCaso);
+    }
   }
 
   // ======================================
-  // EDITAR EVENTO
+  // VISTAS / CONTADOR
   // ======================================
 
- editarEvento(evento: any): void {
+  private recalcularContador(): void {
+    this.cantidadAlertasNoVistas = this.notificaciones
+      .filter(n => !this.notificacionesVistas.has(this.clave(n)))
+      .length;
 
-  console.log('Editar evento:', evento);
+    const cambiosNuevos = this.actividades.filter(a => a.nueva).length;
 
-  this.nuevoEvento = {
-    id: evento.id,
-    titulo: evento.titulo,
-    descripcion: evento.descripcion,
-    fecha: evento.fecha,
-    hora: evento.hora,
-    tipo: evento.tipo,
-    estado: evento.estado
-  };
+    this.cantidadNoVistas = this.cantidadAlertasNoVistas + cambiosNuevos;
 
-  this.mostrarModalEvento = true;
-
-}
-
-  // ======================================
-  // ELIMINAR EVENTO
-  // ======================================
-
-eliminarEvento(item: any): void {
-
-  Swal.fire({
-    title: '¿Eliminar evento?',
-    text: 'Esta acción no se puede deshacer',
-    icon: 'warning',
-    showCancelButton: true,
-    confirmButtonText: 'Sí, eliminar',
-    cancelButtonText: 'Cancelar'
-  }).then((result) => {
-
-    if (result.isConfirmed) {
-
-      const evento = item.data;
-
-      this.eventoService
-        .eliminar(evento.id)
-        .subscribe({
-
-          next: () => {
-
-            this.cargarEventos();
-
-            Swal.fire({
-              icon: 'success',
-              title: 'Evento eliminado',
-              toast: true,
-              position: 'top-end',
-              showConfirmButton: false,
-              timer: 2000
-            });
-
-          },
-
-          error: (err) => {
-
-            console.error(err);
-
-            Swal.fire({
-              icon: 'error',
-              title: 'Error',
-              text: 'No se pudo eliminar el evento'
-            });
-
-          }
-
-        });
-
-    }
-
-  });
-
-}
-
-marcarNotificacionesComoVistas(): void {
-
-  this.notificaciones.forEach(n => {
-
-    const clave = `${n.id}-${n.tipo}`;
-
-    if (!this.notificacionesVistas.includes(clave)) {
-
-      this.notificacionesVistas.push(clave);
-
-    }
-
-  });
-
-  localStorage.setItem(
-    'notificacionesVistas',
-    JSON.stringify(this.notificacionesVistas)
-  );
-
-  this.cantidadNoVistas = 0;
-
-}
-
-
-  cerrarModalEvento(): void {
-
-    this.mostrarModalEvento = false;
-
+    document.title = this.cantidadNoVistas > 0
+      ? `(${this.cantidadNoVistas}) System Lux`
+      : 'System Lux';
   }
 
+  private marcarComoVistas(): void {
+
+    // Cambios del equipo: se avisa al servidor hasta el último que llegó
+    if (this.actividades.some(a => a.nueva)) {
+      this.actividades.forEach(a => {
+        if (a.nueva) {
+          a.nueva = false;
+          a.resaltada = true;
+        }
+      });
+
+      this.actividadService.marcarVisto(this.ultimoActividadId).subscribe({ error: () => {} });
+    }
+
+    // Alertas de vencimiento
+    const nuevas = this.notificaciones
+      .map(n => this.clave(n))
+      .filter(k => !this.notificacionesVistas.has(k));
+
+    if (nuevas.length > 0) {
+      nuevas.forEach(k => this.notificacionesVistas.add(k));
+      this.actividadService.marcarVistas(nuevas).subscribe({ error: () => {} });
+    }
+
+    this.recalcularContador();
+  }
+
+  private limpiarResaltado(): void {
+    this.actividades.forEach(a => a.resaltada = false);
+  }
+
+  // ======================================
+  // EVENTOS (menú superior)
+  // ======================================
+
+  eliminarEvento(item: any): void {
+
+    Swal.fire({
+      title: '¿Eliminar evento?',
+      text: 'Esta acción no se puede deshacer',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar'
+    }).then((result) => {
+
+      if (!result.isConfirmed) return;
+
+      this.eventoService.eliminar(item.data.id).subscribe({
+
+        next: () => {
+          this.cargarEventos();
+          this.notificacionService.avisarDatosCambiaron();
+
+          Swal.fire({
+            icon: 'success',
+            title: 'Evento eliminado',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 2000
+          });
+        },
+
+        error: (err) => {
+          Swal.fire({
+            icon: 'error',
+            title: 'Error',
+            text: err.error?.message ?? 'No se pudo eliminar el evento'
+          });
+        }
+      });
+    });
+  }
 }

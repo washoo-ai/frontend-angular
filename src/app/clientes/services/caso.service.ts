@@ -1,85 +1,52 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable, Subject } from 'rxjs';
-import { Caso } from 'models/caso.model';
-import { environment } from '../../../environments/environment.prod';
+import { Caso, CasoPayload } from 'models/caso.model';
+import { environment } from '../../../environments/environment';
 
-
-@Injectable({
-  providedIn: 'root'
-})
+@Injectable({ providedIn: 'root' })
 export class CasoService {
-  obtenerCasoPorId(id: string | null) {
-    throw new Error('Method not implemented.');
-  }
 
   private apiUrl = `${environment.apiUrl}/casos`;
-  
+
+  private notificacionSubject = new Subject<void>();
+  notificacion$ = this.notificacionSubject.asObservable();
 
   constructor(private http: HttpClient) {}
 
-  private getAuthHeaders() {
-    const token = localStorage.getItem('token');
-    console.log("TOKEN:", token); // 👈 IMPORTANTE
-    return {
-      headers: new HttpHeaders({
-        Authorization: `Bearer ${token}`
-      })
-    };
+  notificarCambio(): void {
+    this.notificacionSubject.next();
   }
-private getToken(): string | null {
-  try {
-    return localStorage.getItem('token');
-  } catch (e) {
-    return null;
+
+  listar(): Observable<Caso[]> {
+    return this.http.get<Caso[]>(this.apiUrl);
   }
-}
 
+  obtener(id: number): Observable<Caso> {
+    return this.http.get<Caso>(`${this.apiUrl}/${id}`);
+  }
 
-private notificacionSubject = new Subject<void>();
+  crear(caso: CasoPayload): Observable<Caso> {
+    return this.http.post<Caso>(this.apiUrl, caso);
+  }
 
-notificacion$ = this.notificacionSubject.asObservable();
-
-notificarCambio() {
-  this.notificacionSubject.next();
-}
-
-
-listar(): Observable<Caso[]> {
-  const headers = new HttpHeaders({
-    Authorization: `Bearer ${localStorage.getItem('token') || ''}`
-  });
-
-  return this.http.get<Caso[]>(this.apiUrl, { headers });
-}
-  crear(caso: Caso): Observable<Caso> {
-    return this.http.post<Caso>(this.apiUrl, caso, this.getAuthHeaders());
+  actualizar(id: number, caso: CasoPayload): Observable<Caso> {
+    return this.http.put<Caso>(`${this.apiUrl}/${id}`, caso);
   }
 
   eliminar(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/${id}`, this.getAuthHeaders());
+    return this.http.delete<void>(`${this.apiUrl}/${id}`);
   }
-  actualizar(id: number, caso: any): Observable<any> {
-  return this.http.put<any>(`${this.apiUrl}/${id}`, caso, this.getAuthHeaders());
-}
 
-  obtener(id: number): Observable<Caso> {
-    return this.http.get<Caso>(`${this.apiUrl}/${id}`, this.getAuthHeaders());
+  obtenerFechas(): Observable<Caso[]> {
+    return this.http.get<Caso[]>(`${this.apiUrl}/fechas`);
   }
-  obtenerFechas() {
-  return this.http.get<any[]>(`${this.apiUrl}/fechas`);
-}
 
-  resumen() {
-  return this.http.get<any>(`${environment.apiUrl}/casos/resumen`);
-}
+  resumen(): Observable<{ activos: number; proceso: number; finalizados: number }> {
+    return this.http.get<{ activos: number; proceso: number; finalizados: number }>(`${this.apiUrl}/resumen`);
+  }
 
-obtenerPorEstado(estado: string) {
- return this.http.get<any[]>(`${environment.apiUrl}/casos/estado/${estado}`);
-}
-
-
-
-
-
+  obtenerPorEstado(estado: string): Observable<Caso[]> {
+    return this.http.get<Caso[]>(`${this.apiUrl}/estado/${estado}`);
+  }
 }

@@ -24,6 +24,45 @@
       <option>FINALIZADO</option>
     </select>
 
+    <h3 class="seccion">Datos judiciales</h3>
+
+    <label>Número de proceso</label>
+    <input type="text" [(ngModel)]="caso.numeroProceso" name="numeroProceso" maxlength="60"
+           placeholder="Ej.: 17230-2024-01234" />
+
+    <label>Juzgado o unidad judicial</label>
+    <input type="text" [(ngModel)]="caso.juzgado" name="juzgado" maxlength="200" />
+
+    <label>Materia</label>
+    <input type="text" list="lista-materias" [(ngModel)]="caso.materia" name="materia" maxlength="60" />
+    <datalist id="lista-materias">
+      <option *ngFor="let m of materias" [value]="m"></option>
+    </datalist>
+
+    <label>Tipo de acción</label>
+    <input type="text" list="lista-acciones" [(ngModel)]="caso.tipoAccion" name="tipoAccion" maxlength="120" />
+    <datalist id="lista-acciones">
+      <option *ngFor="let t of tiposAccion" [value]="t"></option>
+    </datalist>
+
+    <label>Contraparte</label>
+    <input type="text" [(ngModel)]="caso.contraparte" name="contraparte" maxlength="200" />
+
+    <h3 class="seccion">Responsable</h3>
+
+    <label>Abogado responsable</label>
+    <select [(ngModel)]="caso.abogadoResponsable" name="abogadoResponsable" [disabled]="!puedeAsignar">
+      <option value="">Sin asignar</option>
+      <option *ngFor="let a of abogados" [value]="a">{{ a }}</option>
+    </select>
+
+    <label class="check" *ngIf="esAdminOAbogado">
+      <input type="checkbox" [(ngModel)]="caso.confidencial" name="confidencial" [disabled]="!puedeAsignar" />
+      🔒 Caso confidencial (solo lo ven los administradores y el abogado responsable)
+    </label>
+
+    <h3 class="seccion">Fechas y cliente</h3>
+
     <label>Fecha Inicio</label>
     <input type="date" [(ngModel)]="caso.fechaInicio" name="fechaInicio" required />
 
