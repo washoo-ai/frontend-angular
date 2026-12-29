@@ -1,187 +1,130 @@
-import { Component, OnInit } from '@angular/core';
-import { CasoService } from 'clientes/services/caso.service';
-import { FormsModule } from '@angular/forms';
-import { Caso } from 'models/caso.model';
-import { Router } from '@angular/router';
-import { ActivatedRoute } from '@angular/router';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Subject, takeUntil } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
 import Swal from 'sweetalert2';
-
-
+import { CasoService } from 'clientes/services/caso.service';
+import { Caso } from 'models/caso.model';
+import { NotificacionService } from '../../services/notificacion.service';
+import { AuthService } from '../../core/auth.service';
 
 @Component({
   selector: 'app-caso-list',
   templateUrl: './caso-list.component.html',
   styleUrls: ['./caso-list.component.scss']
 })
-export class CasoListComponent implements OnInit {
+export class CasoListComponent implements OnInit, OnDestroy {
+
+  private destroy$ = new Subject<void>();
 
   casos: Caso[] = [];
-  fechas: any[] = [];
-  mostrarBusqueda = false;
+  casosFiltrados: Caso[] = [];
   textoBusqueda = '';
-  casosFiltrados: any[] = [];
-  
 
-  constructor(private casoService: CasoService,
+  modalAbierto = false;
+  descripcionSeleccionada = '';
+
+  /** Solo administradores y abogados pueden eliminar */
+  puedeEliminar = false;
+
+  constructor(
+    private casoService: CasoService,
     private router: Router,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    private notificacionService: NotificacionService,
+    private authService: AuthService
   ) {}
 
- 
- 
+  ngOnInit(): void {
+    this.puedeEliminar = this.authService.esAdminOAbogado();
 
-ngOnInit(): void {
+    // Se recarga cada vez que cambia ?estado=
+    this.route.queryParamMap
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(() => this.cargar());
 
-  this.route.queryParams.subscribe(params => {
-    
-   
-
-    const estado = params['estado'];
-    
-   
-
-    if (estado) {
-      this.casoService.obtenerPorEstado(estado).subscribe(data => {
-         
-        this.casos = data;
-         this.casosFiltrados = data;
-      });
-    } else {
-      this.casoService.listar().subscribe(data => {
-         this.casosFiltrados = data;
-        this.casos = data;
-        this.cargarFechas();
-      });
-    }
+    // Si otro usuario cambia un caso, la lista se actualiza sola
+    this.notificacionService.datosCambiaron$
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(() => this.cargar());
   }
-);
 
-}
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
 
-validarCasos(data: Caso[]): Caso[] {
-  return data.map(caso => {
+  private cargar(): void {
+    const estado = this.route.snapshot.queryParamMap.get('estado');
 
-    const inicio = new Date(caso.fechaInicio);
-    const limite = new Date(caso.fechaLimite);
+    const peticion$ = estado
+      ? this.casoService.obtenerPorEstado(estado)
+      : this.casoService.listar();
 
-    if (inicio > limite) {
-      console.warn("⚠️ Corrigiendo caso con fechas inválidas:", caso);
+    peticion$.subscribe({
+      next: (data) => {
+        this.casos = data;
+        this.filtrarCasos();
+      },
+      error: (err) => console.error(err)
+    });
+  }
 
-      // 🔥 FORZAR coherencia
-      const temp = caso.fechaInicio;
-      caso.fechaInicio = caso.fechaLimite;
-      caso.fechaLimite = temp;
+  filtrarCasos(): void {
+    const texto = this.textoBusqueda.toLowerCase().trim();
+
+    if (!texto) {
+      this.casosFiltrados = [...this.casos];
+      return;
     }
 
-    return caso;
-  });
-}
-
-
-
-filtrarCasos() {
-
-  const texto = this.textoBusqueda
-    .toLowerCase()
-    .trim();
-
-  this.casosFiltrados = this.casos.filter(c =>
-
-    c.titulo?.toLowerCase().includes(texto) ||
-
-    c.descripcion?.toLowerCase().includes(texto) ||
-
-    c.estado?.toLowerCase().includes(texto) ||
-
-    c.cliente?.nombres?.toLowerCase().includes(texto) ||
-
-    c.cliente?.apellidos?.toLowerCase().includes(texto)
-
-  );
-}
-toggleBusqueda() {
-  this.mostrarBusqueda = !this.mostrarBusqueda;
-
-  if (!this.mostrarBusqueda) {
-    this.textoBusqueda = '';
-    this.casosFiltrados = this.casos; // 🔥 vuelve a lista original
-  }
-}
-
-  cargarCasos() {
-    this.casoService.listar().subscribe({
-  next: (data) => {
-    //this.casos = data;
-       // 🔥 actualizar la tabla
-      this.casosFiltrados = [...data];
-  },
-  error: (err) => {
-    console.log('ERROR CONTROLADO');
-  }
-})
-
-    ;
+    this.casosFiltrados = this.casos.filter(c =>
+      c.titulo?.toLowerCase().includes(texto) ||
+      c.descripcion?.toLowerCase().includes(texto) ||
+      c.estado?.toLowerCase().includes(texto) ||
+      c.numeroProceso?.toLowerCase().includes(texto) ||
+      c.juzgado?.toLowerCase().includes(texto) ||
+      c.materia?.toLowerCase().includes(texto) ||
+      c.contraparte?.toLowerCase().includes(texto) ||
+      c.abogadoResponsable?.toLowerCase().includes(texto) ||
+      c.cliente?.nombres?.toLowerCase().includes(texto) ||
+      c.cliente?.apellidos?.toLowerCase().includes(texto)
+    );
   }
 
+  abrirModal(descripcion: string | null): void {
+    this.descripcionSeleccionada = descripcion ?? '';
+    this.modalAbierto = true;
+  }
 
-/// mostar mas y mostar menos 
-toggleDescripcion(caso: any) {
-  caso.mostrarCompleto = !caso.mostrarCompleto;
-}
+  cerrarModal(): void {
+    this.modalAbierto = false;
+  }
 
+  verDetalle(id: number): void {
+    this.router.navigate(['/caso', id]);
+  }
 
-/// modal de vcer descripcion
-modalAbierto = false;
-descripcionSeleccionada = '';
+  editar(id: number): void {
+    this.router.navigate(['/casos/editar', id]);
+  }
 
-abrirModal(descripcion: string) {
-  this.descripcionSeleccionada = descripcion;
-  this.modalAbierto = true;
-}
+  eliminar(id: number): void {
+    Swal.fire({
+      title: '¿Eliminar caso?',
+      text: 'Esta acción no se puede deshacer',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Sí, eliminar',
+      cancelButtonText: 'Cancelar'
+    }).then((result) => {
 
-cerrarModal() {
-  this.modalAbierto = false;
-}
+      if (!result.isConfirmed) return;
 
-cargarFechas() {
-  this.casoService.obtenerFechas().subscribe({
-    next: (data) => {
-      this.fechas = data;
-      console.log("Fechas:", data); // debug
-    },
-    error: (err) => console.error(err)
-  });
-}
+      this.casoService.eliminar(id).subscribe({
 
-  filtrarPorEstado(estado: string) {
-  this.casoService.obtenerPorEstado(estado).subscribe(data => {
-    
-    this.casos = data;
-  });
-}
-
-editar(id: number) {
-  this.router.navigate(['/casos/editar', id]);
-}
-
-eliminar(id: number) {
-
-  Swal.fire({
-    title: '¿Eliminar caso?',
-    text: 'Esta acción no se puede deshacer',
-    icon: 'warning',
-    showCancelButton: true,
-    confirmButtonText: 'Sí, eliminar',
-    cancelButtonText: 'Cancelar'
-  }).then((result) => {
-
-    if (result.isConfirmed) {
-
-      this.casoService
-        .eliminar(id)
-        .subscribe(() => {
-
-          this.cargarCasos();
+        next: () => {
+          this.cargar();
+          this.casoService.notificarCambio();
 
           Swal.fire({
             icon: 'success',
@@ -191,13 +134,16 @@ eliminar(id: number) {
             showConfirmButton: false,
             timer: 2000
           });
+        },
 
-        });
-
-    }
-
-  });
-
-}
-  
+        error: (err) => {
+          Swal.fire({
+            icon: 'error',
+            title: 'No se pudo eliminar',
+            text: err.error?.message ?? 'Intente nuevamente'
+          });
+        }
+      });
+    });
+  }
 }

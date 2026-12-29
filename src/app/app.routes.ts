@@ -1,51 +1,63 @@
 import { Routes } from '@angular/router';
-import { LoginComponent } from './auth/login/login.component';
-import { HomeComponent } from './home/home.component';
-import { MainComponent } from './layout/main/main.component';
+import { authGuard } from './guards/auth.guard';
+import { adminGuard } from './guards/admin.guard';
 
 export const routes: Routes = [
-
-  // 👉 Al iniciar, enviar al login
   { path: '', redirectTo: 'login', pathMatch: 'full' },
 
-  // 👉 Ruta de login (fuera del layout)
-  { path: 'login', component: LoginComponent },
+  {
+    path: 'login',
+    loadComponent: () =>
+      import('./auth/login/login.component').then(m => m.LoginComponent)
+  },
 
-  // 👉 Layout principal SOLO para las páginas internas
+  // Layout principal: solo para usuarios con sesión válida
   {
     path: '',
-    component: MainComponent,
+    loadComponent: () =>
+      import('./layout/main/main.component').then(m => m.MainComponent),
+    canActivate: [authGuard],
+    canActivateChild: [authGuard],
     children: [
-      { path: 'home', component: HomeComponent },
+      {
+        path: 'home',
+        loadComponent: () =>
+          import('./home/home.component').then(m => m.HomeComponent)
+      },
       {
         path: 'clientes',
         loadChildren: () =>
-          import('./clientes/clientes.module').then((m) => m.ClientesModule)
-        
+          import('./clientes/clientes.module').then(m => m.ClientesModule)
       },
-       // ⚖️ CASOS (NUEVO)
       {
         path: 'casos',
         loadChildren: () =>
-          import('./casos/casos.module').then((m) => m.CasosModule)
+          import('./casos/casos.module').then(m => m.CasosModule)
       },
-
-       {
+      {
+        path: 'terminos',
+        loadComponent: () =>
+          import('./terminos/terminos.component').then(m => m.TerminosComponent)
+      },
+      {
+        path: 'cuenta',
+        loadComponent: () =>
+          import('./cuenta/cuenta.component').then(m => m.CuentaComponent)
+      },
+      {
+        path: 'usuarios',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./usuarios/usuarios.component').then(m => m.UsuariosComponent)
+      },
+      {
         path: 'caso/:id',
         loadComponent: () =>
           import('./casos/caso-detalle/caso-detalle.component')
             .then(m => m.CasoDetalleComponent)
       }
-
-
-      
-
     ]
-  
-    
   },
-  
 
-  // 👉 Rutas inválidas regresan al login
   { path: '**', redirectTo: 'login' }
 ];

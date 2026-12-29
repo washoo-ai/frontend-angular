@@ -348,3 +348,29 @@ overflow: visible
   visibility: visible;
 
 }
+
+// ===== Novedades: cambios del equipo y usuario actual =====
+.usuario-actual {
+  color: #fff;
+  font-size: 14px;
+  margin-right: 8px;
+  white-space: nowrap;
+}
+
+.notif-seccion {
+  font-weight: 600;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #5b6b8c;
+  padding: 8px 4px 4px;
+}
+
+.notif-item.actividad {
+  border-left: 4px solid #6c63ff;
+  cursor: pointer;
+
+  &.resaltada {
+    background: #eef0ff;
+  }
+}

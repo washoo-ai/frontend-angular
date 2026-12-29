@@ -1,0 +1,98 @@
+<div class="container">
+
+  <div class="header">
+    <h2>Usuarios</h2>
+  </div>
+
+  <p class="ayuda">
+    Crea una cuenta para cada persona. Así el sistema sabe <strong>quién</strong> hizo cada cambio
+    y avisa al resto del equipo cuando alguien modifica un caso.
+  </p>
+
+  <ul class="roles">
+    <li><strong>Administrador:</strong> todo, incluidos usuarios, respaldos y recordatorios.</li>
+    <li><strong>Abogado:</strong> casos, clientes, honorarios, IA y eliminar registros.</li>
+    <li><strong>Secretaria:</strong> crea y edita casos, clientes y eventos, y sube documentos. No elimina ni ve honorarios.</li>
+  </ul>
+
+  <form class="nuevo" (ngSubmit)="crear()">
+
+    <input type="text" placeholder="Usuario" [(ngModel)]="nuevo.username" name="username" autocomplete="off" />
+
+    <input type="password" placeholder="Contraseña (mín. 6)" [(ngModel)]="nuevo.password" name="password" autocomplete="new-password" />
+
+    <input type="email" placeholder="Correo (opcional)" [(ngModel)]="nuevo.email" name="email" autocomplete="off" />
+
+    <select [(ngModel)]="nuevo.role" name="role">
+      <option value="SECRETARIA">Secretaria</option>
+      <option value="ABOGADO">Abogado</option>
+      <option value="ADMIN">Administrador</option>
+    </select>
+
+    <button type="submit" [disabled]="guardando">+ Crear usuario</button>
+
+  </form>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Usuario</th>
+        <th>Rol</th>
+        <th>Correo</th>
+        <th>2 pasos</th>
+        <th>Acciones</th>
+      </tr>
+    </thead>
+
+    <tbody>
+      <tr *ngFor="let u of usuarios">
+        <td>
+          {{ u.username }}
+          <span class="yo" *ngIf="u.username === miUsuario">(tú)</span>
+        </td>
+        <td>{{ etiquetaRol(u.role) }}</td>
+        <td>{{ u.email }}</td>
+        <td>{{ u.mfaActivo ? 'Sí' : 'No' }}</td>
+        <td>
+          <button type="button" (click)="editar(u)">Editar</button>
+          <button type="button" (click)="cambiarClave(u)">Contraseña</button>
+          <button type="button" class="aviso" *ngIf="u.mfaActivo && u.username !== miUsuario" (click)="quitarMfa(u)">Quitar 2 pasos</button>
+          <button type="button" class="delete" *ngIf="u.username !== miUsuario" (click)="eliminar(u)">Eliminar</button>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- RESPALDO -->
+  <section class="panel">
+    <h3>Respaldo de datos</h3>
+    <p class="ayuda">
+      Descarga un ZIP con clientes, casos, honorarios, eventos, historial, usuarios (sin contraseñas) y todos los documentos.
+      Contiene información confidencial: guárdalo en un lugar seguro. Hazlo con regularidad, sobre todo si usas hosting gratuito.
+    </p>
+    <button type="button" (click)="descargarRespaldo()" [disabled]="descargando">
+      {{ descargando ? 'Generando...' : '⬇️ Descargar respaldo' }}
+    </button>
+  </section>
+
+  <!-- RECORDATORIOS -->
+  <section class="panel" *ngIf="recordatorios">
+    <h3>Recordatorios por correo</h3>
+    <p class="ayuda">
+      Estado: <strong>{{ recordatorios.habilitado ? 'activados' : 'desactivados' }}</strong>
+      · Correo (SMTP): <strong>{{ recordatorios.correoConfigurado ? 'configurado' : 'sin configurar' }}</strong>
+      <ng-container *ngIf="recordatorios.habilitado">
+        · Resumen diario después de las {{ recordatorios.hora }}:00, con los próximos {{ recordatorios.dias }} días.
+      </ng-container>
+    </p>
+    <p class="ayuda" *ngIf="!recordatorios.habilitado || !recordatorios.correoConfigurado">
+      Para activarlos define las variables del servidor <code>RECORDATORIOS_ACTIVOS=true</code>,
+      <code>SPRING_MAIL_HOST</code>, <code>SPRING_MAIL_USERNAME</code> y <code>SPRING_MAIL_PASSWORD</code> (ver LEEME).
+      Cada usuario agrega su correo en «Mi cuenta».
+    </p>
+    <button type="button" (click)="enviarPrueba()" [disabled]="!recordatorios.correoConfigurado">
+      ✉️ Enviarme un correo de prueba
+    </button>
+  </section>
+
+</div>

@@ -1,0 +1,71 @@
+<div class="container" *ngIf="cuenta">
+
+  <h2>Mi cuenta</h2>
+
+  <p class="quien">
+    👤 <strong>{{ cuenta.username }}</strong> · {{ etiquetaRol(cuenta.role) }}
+  </p>
+
+  <!-- CORREO -->
+  <section>
+    <h3>Correo para recordatorios</h3>
+    <p class="ayuda">Si el administrador activó los recordatorios, recibirás cada día un resumen de vencimientos y audiencias.</p>
+    <form class="fila" (ngSubmit)="guardarEmail()">
+      <input type="email" placeholder="correo@ejemplo.com" maxlength="150" [(ngModel)]="email" name="email" />
+      <button type="submit">Guardar</button>
+    </form>
+  </section>
+
+  <!-- CONTRASEÑA -->
+  <section>
+    <h3>Cambiar contraseña</h3>
+    <form class="columna" (ngSubmit)="cambiarClave()">
+      <input type="password" placeholder="Contraseña actual" autocomplete="current-password" [(ngModel)]="clave.actual" name="actual" />
+      <input type="password" placeholder="Nueva contraseña (mín. 6)" autocomplete="new-password" [(ngModel)]="clave.nueva" name="nueva" />
+      <input type="password" placeholder="Repetir nueva contraseña" autocomplete="new-password" [(ngModel)]="clave.repetir" name="repetir" />
+      <button type="submit">Cambiar contraseña</button>
+    </form>
+  </section>
+
+  <!-- VERIFICACIÓN EN DOS PASOS -->
+  <section>
+    <h3>Verificación en dos pasos</h3>
+
+    <ng-container *ngIf="!cuenta.mfaActivo && !configurando">
+      <p class="ayuda">
+        Además de tu contraseña, el sistema pedirá un código de 6 dígitos de una app como Google Authenticator,
+        Microsoft Authenticator o Authy. Protege los datos de tus clientes aunque alguien conozca tu contraseña.
+      </p>
+      <button type="button" (click)="prepararMfa()" [disabled]="ocupado">Activar verificación en dos pasos</button>
+    </ng-container>
+
+    <ng-container *ngIf="configurando">
+      <ol class="pasos">
+        <li>Abre tu app autenticadora y escanea este código QR.</li>
+        <li>Escribe aquí el código de 6 dígitos que muestra la app.</li>
+      </ol>
+
+      <div class="qr-bloque">
+        <img *ngIf="qr" [src]="qr" alt="Código QR para la app autenticadora" width="220" height="220" />
+        <div>
+          <p class="ayuda">¿No puedes escanear? Escribe esta clave en la app:</p>
+          <code>{{ secreto }}</code>
+        </div>
+      </div>
+
+      <form class="fila" (ngSubmit)="activarMfa()">
+        <input type="text" inputmode="numeric" maxlength="7" placeholder="Código de 6 dígitos"
+               autocomplete="one-time-code" [(ngModel)]="codigoActivar" name="codigoActivar" />
+        <button type="submit">Confirmar y activar</button>
+        <button type="button" class="secundario" (click)="cancelarConfiguracion()">Cancelar</button>
+      </form>
+    </ng-container>
+
+    <ng-container *ngIf="cuenta.mfaActivo">
+      <p class="activo">✅ Activa. Se te pedirá un código cada vez que inicies sesión.</p>
+      <p class="ayuda">Si pierdes el teléfono, un administrador puede quitarte la verificación desde «Usuarios».</p>
+      <button type="button" class="peligro" (click)="desactivarMfa()">Desactivar</button>
+    </ng-container>
+  </section>
+
+</div>

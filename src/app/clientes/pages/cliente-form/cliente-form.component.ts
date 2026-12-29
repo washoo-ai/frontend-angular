@@ -31,7 +31,7 @@ export class ClienteFormComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    this.id = Number(this.route.snapshot.paramMap.get('id'));
+    this.id = Number(this.route.snapshot.paramMap.get('id')) || undefined;
 
     if (this.id) {
       this.clienteService.obtener(this.id).subscribe(data => {
@@ -59,9 +59,6 @@ guardar() {
 
     return;
   }
-
-  console.log("OBJETO COMPLETO:", this.cliente);
-  console.log("SI ENTRA");
 
   if (this.id) {
 
@@ -133,12 +130,16 @@ guardar() {
 
 manejarError(err: any): string {
 
-  if (err.error === "CEDULA_EXISTE") {
-    return "La cédula ya existe";
+  if (err.status === 0) {
+    return 'No se pudo conectar con el servidor';
   }
 
-  return "La cédula ya existe";
+  // Errores de validación del backend: { message, errors: { campo: mensaje } }
+  if (err.error?.errors) {
+    return Object.values(err.error.errors).join('\n');
+  }
 
+  return err.error?.message ?? 'No se pudo guardar el cliente';
 }
 
   cancelar() {

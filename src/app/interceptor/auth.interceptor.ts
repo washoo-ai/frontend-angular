@@ -1,73 +1,36 @@
-import {
-  HttpInterceptorFn
-} from '@angular/common/http';
-
+import { HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-
 import { Router } from '@angular/router';
-
-import {
-  catchError,
-  throwError
-} from 'rxjs';
+import { catchError, throwError } from 'rxjs';
 import Swal from 'sweetalert2';
+import { AuthService } from '../core/auth.service';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
-  console.log('🔥 INTERCEPTOR EJECUTADO');
-
   const router = inject(Router);
+  const auth = inject(AuthService);
 
-  const token = localStorage.getItem('token');
+  // /auth/login y /auth/mfa no llevan token ni disparan el aviso de "sesión expirada"
+  const esAuth = req.url.includes('/auth/login') || req.url.includes('/auth/mfa');
+  const token = auth.getToken();
 
-  console.log('TOKEN:', token);
-
-  // NO agregar token al login
-  if (
-    token &&
-    !req.url.includes('/api/auth/login')
-  ) {
-
-    req = req.clone({
-      setHeaders: {
-        Authorization: `Bearer ${token}`
-      }
-    });
-
-    console.log('✅ TOKEN AGREGADO');
+  if (token && !esAuth) {
+    req = req.clone({ setHeaders: { Authorization: `Bearer ${token}` } });
   }
 
   return next(req).pipe(
-
-    catchError((error) => {
-
-  console.log('🚨 ERROR INTERCEPTADO');
-  console.log(error);
-
-  const esLogin =
-    req.url.includes('/api/auth/login');
-
-  if (
-    error.status === 401 &&
-    !esLogin
-  ) {
-
-    localStorage.removeItem('token');
-
-    Swal.fire({
-      icon: 'warning',
-      title: 'Sesión expirada',
-      text: 'Debe iniciar sesión nuevamente'
-    });
-
-    router.navigate(['/login']);
-
-  }
-
-  return throwError(() => error);
-
-})
-
+    catchError(err => {
+      // Solo si había sesión: evita varios avisos cuando fallan peticiones simultáneas
+      if (err.status === 401 && !esAuth && auth.getToken()) {
+        auth.logout();
+        Swal.fire({
+          icon: 'warning',
+          title: 'Sesión expirada',
+          text: 'Debe iniciar sesión nuevamente'
+        });
+        router.navigate(['/login']);
+      }
+      return throwError(() => err);
+    })
   );
-
 };

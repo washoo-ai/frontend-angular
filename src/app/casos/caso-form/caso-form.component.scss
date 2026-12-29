@@ -130,3 +130,23 @@ button.cancel {
   color: #64748b;
 
 }
+.seccion {
+  margin: 22px 0 4px;
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
+  font-size: 1rem;
+  color: #0d1b3d;
+}
+
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  cursor: pointer;
+
+  input[type='checkbox'] {
+    width: auto;
+    margin: 0;
+  }
+}

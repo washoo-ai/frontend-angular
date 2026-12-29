@@ -23,9 +23,11 @@
     <thead>
       <tr>
         <th>Título</th>
+        <th>N° proceso</th>
         <th>Descripcion</th>
         <th>Estado</th>
         <th>Cliente</th>
+        <th>Responsable</th>
         <th>Fecha Inicio</th>
         <th>Fecha Límite</th>
         <th>Acciones</th>
@@ -35,28 +37,34 @@
       <tbody>
         <tr *ngFor="let c of casosFiltrados">
           
-          <td>{{ c.titulo }}</td>
+          <td>
+            <span *ngIf="c.confidencial" title="Caso confidencial">🔒</span>
+            <a class="enlace-caso" (click)="verDetalle(c.id)">{{ c.titulo }}</a>
+          </td>
+
+          <td>{{ c.numeroProceso }}</td>
 
           <!-- 🔥 DESCRIPCIÓN CON BOTÓN -->
           <td>
-            {{ c.descripcion | slice:0:50 }}...
+            {{ (c.descripcion ?? '') | slice:0:50 }}{{ (c.descripcion?.length ?? 0) > 50 ? '...' : '' }}
 
             <button 
               class="ver-mas"
-              *ngIf="c.descripcion.length > 50"
+              *ngIf="(c.descripcion?.length ?? 0) > 50"
               (click)="abrirModal(c.descripcion)">
               Ver más
             </button>
           </td>
 
           <td>{{ c.estado }}</td>
-          <td>{{ c.cliente.nombres }} {{ c.cliente.apellidos }}</td>
+          <td>{{ c.cliente?.nombres }} {{ c.cliente?.apellidos }}</td>
+          <td>{{ c.abogadoResponsable }}</td>
           <td>{{ c.fechaInicio | date:'yyyy-MM-dd' }}</td>
           <td>{{ c.fechaLimite | date:'yyyy-MM-dd' }}</td>
 
           <td>
             <button type="button" (click)="editar(c.id)">Editar</button>
-            <button class="delete" (click)="eliminar(c.id!)">Eliminar</button>
+            <button class="delete" *ngIf="puedeEliminar" (click)="eliminar(c.id)">Eliminar</button>
           </td>
         </tr>
       </tbody>
