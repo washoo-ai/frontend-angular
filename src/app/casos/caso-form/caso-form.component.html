@@ -24,6 +24,14 @@
       <option>FINALIZADO</option>
     </select>
 
+    <!-- Solo cuando el caso está finalizado -->
+    <div class="bloque-archivo" *ngIf="caso.estado === 'FINALIZADO'">
+      <label>📁 Ubicación del archivo físico</label>
+      <input type="text" [(ngModel)]="caso.ubicacionArchivo" name="ubicacionArchivo" maxlength="300"
+             placeholder="Ej.: Archivo general, estante 3, caja 12 (2026)" />
+      <small class="ayuda">Opcional. Escribe dónde queda guardado el expediente físico para encontrarlo después.</small>
+    </div>
+
     <h3 class="seccion">Datos judiciales</h3>
 
     <label>Número de proceso</label>
@@ -64,17 +72,81 @@
     <h3 class="seccion">Fechas y cliente</h3>
 
     <label>Fecha Inicio</label>
-    <input type="date" [(ngModel)]="caso.fechaInicio" name="fechaInicio" required />
+    <input type="date" [(ngModel)]="caso.fechaInicio" (ngModelChange)="pedirRecalculo()" name="fechaInicio" required />
 
     <label>Fecha Límite</label>
-    <input type="date" [(ngModel)]="caso.fechaLimite" name="fechaLimite" required />
+
+    <div class="modo-limite">
+      <label class="check">
+        <input type="radio" name="modoLimite" [checked]="modoLimite === 'TERMINO'" (change)="cambiarModo('TERMINO')" />
+        Calcular por término de ley
+      </label>
+      <label class="check">
+        <input type="radio" name="modoLimite" [checked]="modoLimite === 'MANUAL'" (change)="cambiarModo('MANUAL')" />
+        Elegir la fecha a mano
+      </label>
+    </div>
+
+    <!-- CÁLCULO POR TÉRMINO -->
+    <div class="bloque-termino" *ngIf="modoLimite === 'TERMINO'">
+
+      <label>Fecha de notificación <small>(si la dejas vacía se cuenta desde la fecha de inicio)</small></label>
+      <input type="date" [(ngModel)]="caso.terminoNotificacion" (ngModelChange)="pedirRecalculo()"
+             name="terminoNotificacion" />
+
+      <div class="fila-termino">
+        <div>
+          <label>Días del término</label>
+          <input type="number" min="1" max="1000" [(ngModel)]="caso.terminoDias"
+                 (ngModelChange)="pedirRecalculo()" name="terminoDias" placeholder="Ej.: 10" />
+        </div>
+
+        <div>
+          <label>Tipo de conteo</label>
+          <select [(ngModel)]="caso.terminoTipo" (ngModelChange)="pedirRecalculo()" name="terminoTipo">
+            <option value="HABILES">Días hábiles (sin sábados, domingos ni feriados)</option>
+            <option value="CALENDARIO">Días calendario (todos los días)</option>
+          </select>
+        </div>
+      </div>
+
+      <label class="check" *ngIf="caso.terminoTipo === 'CALENDARIO'">
+        <input type="checkbox" [(ngModel)]="prorroga" (ngModelChange)="pedirRecalculo()" name="prorroga" />
+        Si el último día no es laborable, pasar al siguiente día hábil
+      </label>
+
+      <div class="resultado-termino" *ngIf="terminoCalculado as t">
+        ✅ Vence el <strong>{{ t.diaSemana }} {{ fecha(t.vencimiento) }}</strong>
+        ({{ t.dias }} {{ tipoConteoTexto }} desde el {{ fecha(t.inicio) }}).
+        <span *ngIf="t.excluidos.length > 0">
+          No se contaron {{ t.excluidos.length }} día(s):
+          <small>{{ t.excluidos.length > 6 ? 'fines de semana y feriados' : '' }}</small>
+        </span>
+        <ul class="excluidos" *ngIf="t.excluidos.length > 0 && t.excluidos.length <= 6">
+          <li *ngFor="let e of t.excluidos">{{ fecha(e.fecha) }} — {{ e.motivo }}</li>
+        </ul>
+        <small class="advertencia">{{ t.advertencia }}</small>
+      </div>
+
+      <div class="aviso-termino" *ngIf="calculando">Calculando…</div>
+      <div class="error-termino" *ngIf="terminoError">⚠️ {{ terminoError }}</div>
+      <div class="aviso-termino" *ngIf="!terminoCalculado && !calculando && !terminoError">
+        Escribe los días del término y se calculará la fecha límite.
+      </div>
+
+      <label>Fecha límite resultante</label>
+      <input type="date" [value]="caso.fechaLimite" name="fechaLimiteCalculada" readonly />
+    </div>
+
+    <!-- FECHA MANUAL -->
+    <input *ngIf="modoLimite === 'MANUAL'" type="date" [(ngModel)]="caso.fechaLimite" name="fechaLimite" />
 
    <label>Cliente</label>
 <div class="cliente-search">
 
   <input
   type="text"
-  placeholder="Buscar cliente por nombre o cédula..."
+  placeholder="Buscar cliente por nombre o CI/RUC..."
   [(ngModel)]="textoCliente"
   [ngModelOptions]="{standalone: true}"
   (input)="filtrarClientes()">

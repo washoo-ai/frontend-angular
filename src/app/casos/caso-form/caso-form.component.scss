@@ -150,3 +150,73 @@ label.check {
     margin: 0;
   }
 }
+
+
+// ---- Término de ley y archivo físico ----
+.modo-limite {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.bloque-termino,
+.bloque-archivo {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+
+.fila-termino {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .fila-termino {
+    grid-template-columns: 1fr;
+  }
+}
+
+.resultado-termino {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 10px 0;
+  font-size: 14px;
+
+  .excluidos {
+    margin: 6px 0 0 18px;
+    padding: 0;
+    font-size: 12px;
+  }
+
+  .advertencia {
+    display: block;
+    margin-top: 6px;
+    color: #6b7280;
+  }
+}
+
+.aviso-termino {
+  font-size: 13px;
+  color: #6b7280;
+  margin: 8px 0;
+}
+
+.error-termino {
+  font-size: 13px;
+  color: #b91c1c;
+  margin: 8px 0;
+}
+
+.ayuda {
+  display: block;
+  color: #6b7280;
+  margin-top: 4px;
+}

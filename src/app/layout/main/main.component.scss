@@ -374,3 +374,12 @@ overflow: visible
     background: #eef0ff;
   }
 }
+
+
+.evento-item {
+  cursor: pointer;
+
+  .ver-evento {
+    color: #2563eb;
+  }
+}

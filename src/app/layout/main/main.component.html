@@ -81,7 +81,9 @@
 
             <div
               *ngFor="let evento of eventosProximos"
-              class="notif-item evento-item">
+              class="notif-item evento-item"
+              title="Clic para ver el evento"
+              (click)="abrirEvento(evento)">
 
               <strong>{{ evento.titulo }}</strong>
 
@@ -97,15 +99,9 @@
 
               🏷️ {{ evento.tipo }}
 
-              <br><br>
+              <br>
 
-              <button
-                class="btn-eliminar"
-                (click)="eliminarEvento({ tipo: 'evento', data: evento })">
-
-                Eliminar
-
-              </button>
+              <small class="ver-evento">Clic para ver el detalle</small>
 
             </div>
 

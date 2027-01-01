@@ -23,6 +23,14 @@ export interface Caso {
   tipoAccion?: string | null;
   contraparte?: string | null;
 
+  // Término de ley con el que se calculó la fecha límite
+  terminoDias?: number | null;
+  terminoTipo?: string | null;
+  terminoNotificacion?: string | null;
+
+  // Archivo físico (al finalizar)
+  ubicacionArchivo?: string | null;
+
   // Responsable y privacidad
   abogadoResponsable?: string | null;
   confidencial?: boolean | null;
@@ -43,6 +51,11 @@ export interface CasoPayload {
   contraparte: string | null;
   abogadoResponsable: string | null;
   confidencial: boolean;
+  /** Término de ley (null si la fecha límite se eligió a mano). */
+  terminoDias: number | null;
+  terminoTipo: string | null;
+  terminoNotificacion: string | null;
+  ubicacionArchivo: string | null;
   /** fechaActualizacion que tenías al abrir el caso (detecta ediciones simultáneas). */
   fechaActualizacionBase?: string | null;
 }

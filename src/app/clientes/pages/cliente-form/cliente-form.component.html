@@ -4,8 +4,12 @@
 
   <form (ngSubmit)="guardar()">
 
-    <label>Cédula</label>
-    <input type="text" [(ngModel)]="cliente.cedula" name="cedula" required required maxlength="10" />
+    <label>CI / RUC</label>
+    <input type="text" inputmode="numeric" [(ngModel)]="cliente.cedula" (ngModelChange)="soloNumeros()"
+           name="cedula" required maxlength="13" placeholder="Cédula (10 dígitos) o RUC (13 dígitos)" />
+    <small class="ayuda-doc" [class.error]="!documentoValido && cliente.cedula">
+      {{ textoDocumento }}
+    </small>
 
     <label>Nombres</label>
     <input type="text" [(ngModel)]="cliente.nombres" name="nombres" required />

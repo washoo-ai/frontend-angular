@@ -11,7 +11,7 @@ import { Actividad } from '../../models/actividad.model';
 import { ActividadService } from '../../services/actividad.service';
 import { NotificacionService } from '../../services/notificacion.service';
 import { describirActividad } from '../../utils/actividad';
-import { escaparHtml } from '../../utils/fechas';
+import { escaparHtml, formatoFecha } from '../../utils/fechas';
 import { AuthService } from '../../core/auth.service';
 import { IaService } from '../../services/ia.service';
 import { IaRespuesta } from '../../models/extras.model';
@@ -112,7 +112,9 @@ export class CasoDetalleComponent implements OnInit, OnDestroy {
         this.caso = {
           ...data,
           fechaInicio: data.fechaInicio?.split('T')[0],
-          fechaLimite: data.fechaLimite?.split('T')[0]
+          fechaLimite: data.fechaLimite?.split('T')[0],
+          terminoNotificacion: data.terminoNotificacion?.split('T')[0] ?? null,
+          ubicacionArchivo: data.ubicacionArchivo ?? ''
         };
 
         this.cambioRemoto = null;
@@ -152,6 +154,23 @@ export class CasoDetalleComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** Si se cambia la fecha límite a mano, deja de depender del término con el que se calculó. */
+  fechaLimiteManual(): void {
+    if (this.caso?.terminoDias) {
+      this.caso.terminoDias = null;
+      this.caso.terminoTipo = null;
+      this.caso.terminoNotificacion = null;
+    }
+  }
+
+  get textoTermino(): string {
+    const c = this.caso;
+    if (!c?.terminoDias) return '';
+    const tipo = c.terminoTipo === 'CALENDARIO' ? 'días calendario' : 'días hábiles';
+    const desde = c.terminoNotificacion ? ` desde el ${formatoFecha(c.terminoNotificacion)}` : '';
+    return `${c.terminoDias} ${tipo}${desde}`;
+  }
+
   describir(a: Actividad): string {
     return describirActividad(a);
   }
@@ -178,6 +197,11 @@ export class CasoDetalleComponent implements OnInit, OnDestroy {
       contraparte: this.caso.contraparte ?? null,
       abogadoResponsable: this.caso.abogadoResponsable ?? null,
       confidencial: !!this.caso.confidencial,
+      // El término se reenvía tal cual; si cambiaste la fecha límite a mano ya se borró (ver fechaLimiteManual)
+      terminoDias: this.caso.terminoDias ?? null,
+      terminoTipo: this.caso.terminoDias ? (this.caso.terminoTipo ?? 'HABILES') : null,
+      terminoNotificacion: this.caso.terminoDias ? (this.caso.terminoNotificacion ?? null) : null,
+      ubicacionArchivo: (this.caso.ubicacionArchivo ?? '').trim() || null,
       fechaActualizacionBase: this.caso.fechaActualizacion ?? null
     };
 
@@ -457,6 +481,18 @@ if (this.caso.numeroProceso || this.caso.juzgado) {
     `Proceso: ${this.caso.numeroProceso ?? '-'}   Juzgado: ${this.caso.juzgado ?? '-'}`,
     marginLeft,
     posY
+  );
+}
+
+if (this.caso.estado === 'FINALIZADO' && this.caso.ubicacionArchivo) {
+  posY += 8;
+  pdf.setFontSize(11);
+  pdf.setTextColor(90);
+  pdf.text(
+    `Archivo físico: ${this.caso.ubicacionArchivo}`,
+    marginLeft,
+    posY,
+    { maxWidth: 170 }
   );
 }
 

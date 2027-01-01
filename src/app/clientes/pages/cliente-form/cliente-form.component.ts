@@ -40,6 +40,26 @@ export class ClienteFormComponent implements OnInit {
     }
   }
 
+  /** Quita todo lo que no sea número (espacios, guiones, letras). */
+  soloNumeros(): void {
+    const limpio = (this.cliente.cedula ?? '').replace(/\D/g, '').slice(0, 13);
+    if (limpio !== this.cliente.cedula) {
+      this.cliente.cedula = limpio;
+    }
+  }
+
+  get documentoValido(): boolean {
+    return /^(\d{10}|\d{13})$/.test((this.cliente.cedula ?? '').trim());
+  }
+
+  get textoDocumento(): string {
+    const n = (this.cliente.cedula ?? '').trim().length;
+    if (n === 0) return 'Cédula: 10 dígitos. RUC: 13 dígitos.';
+    if (n === 10) return '✔ Cédula (10 dígitos)';
+    if (n === 13) return '✔ RUC (13 dígitos)';
+    return `Llevas ${n} dígitos: una cédula tiene 10 y un RUC tiene 13.`;
+  }
+
 guardar() {
 
   if (
@@ -57,6 +77,17 @@ guardar() {
       text: 'Debe completar todos los campos obligatorios antes de guardar'
     });
 
+    return;
+  }
+
+  this.cliente.cedula = this.cliente.cedula.trim();
+
+  if (!this.documentoValido) {
+    Swal.fire({
+      icon: 'warning',
+      title: 'CI / RUC inválido',
+      text: 'Ingrese una cédula (10 dígitos) o un RUC (13 dígitos), solo números.'
+    });
     return;
   }
 
