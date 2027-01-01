@@ -1,18 +1,22 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { Subject, catchError, debounceTime, of, switchMap, takeUntil } from 'rxjs';
 import Swal from 'sweetalert2';
 import { CasoService } from 'clientes/services/caso.service';
 import { ClienteService } from 'clientes/services/cliente.service';
 import { CasoPayload } from 'models/caso.model';
 import { AuthService } from '../../core/auth.service';
 import { AbogadoService } from '../../services/abogado.service';
+import { TerminoService } from '../../services/termino.service';
+import { Termino } from '../../models/extras.model';
+import { formatoFecha } from '../../utils/fechas';
 
 @Component({
   selector: 'app-caso-form',
   templateUrl: './caso-form.component.html',
   styleUrls: ['./caso-form.component.scss']
 })
-export class CasoFormComponent implements OnInit {
+export class CasoFormComponent implements OnInit, OnDestroy {
 
   clientes: any[] = [];
   clientesFiltrados: any[] = [];
@@ -31,10 +35,24 @@ export class CasoFormComponent implements OnInit {
     contraparte: '',
     abogadoResponsable: '',
     confidencial: false,
+    ubicacionArchivo: '',
+    terminoNotificacion: '',
+    terminoDias: null,
+    terminoTipo: 'HABILES',
     cliente: { id: null }
   };
 
   guardando = false;
+
+  // ---- Fecha límite: por término de ley o elegida a mano ----
+  modoLimite: 'TERMINO' | 'MANUAL' = 'TERMINO';
+  prorroga = true;
+  terminoCalculado: Termino | null = null;
+  terminoError = '';
+  calculando = false;
+
+  private recalculo$ = new Subject<void>();
+  private destroy$ = new Subject<void>();
 
   abogados: string[] = [];
   esAdminOAbogado = false;
@@ -57,7 +75,8 @@ export class CasoFormComponent implements OnInit {
     private route: ActivatedRoute,
     private router: Router,
     private authService: AuthService,
-    private abogadoService: AbogadoService
+    private abogadoService: AbogadoService,
+    private terminoService: TerminoService
   ) {}
 
   /** Responsable y confidencialidad: solo los cambia el administrador o el abogado responsable (o sin asignar). */
@@ -80,6 +99,15 @@ export class CasoFormComponent implements OnInit {
 
     this.cargarClientes();
 
+    // Recalcula el término 300 ms después del último cambio (y descarta respuestas viejas)
+    this.recalculo$
+      .pipe(
+        debounceTime(300),
+        switchMap(() => this.consultarTermino()),
+        takeUntil(this.destroy$)
+      )
+      .subscribe(r => this.aplicarResultado(r));
+
     const id = this.route.snapshot.paramMap.get('id');
 
     if (id) {
@@ -95,14 +123,99 @@ export class CasoFormComponent implements OnInit {
           contraparte: data.contraparte ?? '',
           abogadoResponsable: data.abogadoResponsable ?? '',
           confidencial: !!data.confidencial,
+          ubicacionArchivo: data.ubicacionArchivo ?? '',
+          terminoDias: data.terminoDias ?? null,
+          terminoTipo: data.terminoTipo ?? 'HABILES',
+          terminoNotificacion: data.terminoNotificacion?.substring(0, 10) ?? '',
           cliente: data.cliente ?? { id: null }
         };
+
+        // Si el caso se calculó con un término, se muestra así; si no, la fecha es manual
+        this.modoLimite = data.terminoDias ? 'TERMINO' : 'MANUAL';
+        if (data.terminoDias) {
+          this.recalculo$.next();
+        }
 
         if (data.cliente) {
           this.textoCliente = `${data.cliente.nombres} ${data.cliente.apellidos}`;
         }
       });
     }
+  }
+
+  ngOnDestroy(): void {
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
+
+  // ======================================
+  // TÉRMINO DE LEY
+  // ======================================
+
+  cambiarModo(modo: 'TERMINO' | 'MANUAL'): void {
+    this.modoLimite = modo;
+    this.terminoError = '';
+
+    if (modo === 'TERMINO') {
+      this.pedirRecalculo();
+    } else {
+      // Fecha manual: se conserva la fecha actual pero ya no depende de un término
+      this.terminoCalculado = null;
+    }
+  }
+
+  /** Cualquier cambio en los datos del término (o en la fecha de inicio) dispara el recálculo. */
+  pedirRecalculo(): void {
+    if (this.modoLimite !== 'TERMINO') return;
+    this.recalculo$.next();
+  }
+
+  /** Fecha desde la que se cuenta: la de notificación, o la de inicio si no se escribió. */
+  get fechaBaseTermino(): string {
+    return this.caso.terminoNotificacion || this.caso.fechaInicio || '';
+  }
+
+  get terminoCompleto(): boolean {
+    const d = Number(this.caso.terminoDias);
+    return !!this.fechaBaseTermino && Number.isInteger(d) && d >= 1 && d <= 1000;
+  }
+
+  private consultarTermino() {
+    if (!this.terminoCompleto) {
+      return of<Termino | null>(null);
+    }
+    this.calculando = true;
+    return this.terminoService
+      .calcular(this.fechaBaseTermino, Number(this.caso.terminoDias), this.caso.terminoTipo,
+                this.caso.terminoTipo === 'CALENDARIO' ? this.prorroga : true)
+      .pipe(
+        catchError(err => {
+          this.terminoError = err.error?.message ?? 'No se pudo calcular el término';
+          return of<Termino | null>(null);
+        })
+      );
+  }
+
+  private aplicarResultado(r: Termino | null): void {
+    this.calculando = false;
+    if (r) {
+      this.terminoError = '';
+      this.terminoCalculado = r;
+      this.caso.fechaLimite = r.vencimiento;
+    } else {
+      this.terminoCalculado = null;
+      if (!this.terminoError && this.modoLimite === 'TERMINO' && !this.terminoCompleto) {
+        this.caso.fechaLimite = '';
+      }
+    }
+  }
+
+  fecha(iso: string): string {
+    return formatoFecha(iso);
+  }
+
+  get tipoConteoTexto(): string {
+    return this.caso.terminoTipo === 'CALENDARIO' ? 'días calendario' : 'días hábiles';
   }
 
   cargarClientes(): void {
@@ -149,6 +262,15 @@ export class CasoFormComponent implements OnInit {
       return;
     }
 
+    if (this.modoLimite === 'TERMINO' && !this.terminoCompleto) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Falta el término',
+        text: 'Indica los días del término para calcular la fecha límite, o elige la fecha a mano.'
+      });
+      return;
+    }
+
     if (this.caso.fechaInicio > this.caso.fechaLimite) {
       Swal.fire({
         icon: 'error',
@@ -175,6 +297,10 @@ export class CasoFormComponent implements OnInit {
       contraparte: this.valor(this.caso.contraparte),
       abogadoResponsable: this.valor(this.caso.abogadoResponsable),
       confidencial: !!this.caso.confidencial,
+      terminoDias: this.modoLimite === 'TERMINO' ? Number(this.caso.terminoDias) : null,
+      terminoTipo: this.modoLimite === 'TERMINO' ? this.caso.terminoTipo : null,
+      terminoNotificacion: this.modoLimite === 'TERMINO' ? this.fechaBaseTermino : null,
+      ubicacionArchivo: this.valor(this.caso.ubicacionArchivo),
       fechaActualizacionBase: this.caso.fechaActualizacion ?? null
     };
 

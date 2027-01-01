@@ -555,3 +555,28 @@ textarea {
     }
   }
 }
+
+
+.nota-termino {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.campo-archivo {
+  input {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 14px;
+    box-sizing: border-box;
+  }
+
+  small {
+    display: block;
+    margin-top: 4px;
+    color: #6b7280;
+  }
+}

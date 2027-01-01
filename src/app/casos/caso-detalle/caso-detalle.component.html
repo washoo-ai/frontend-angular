@@ -58,7 +58,13 @@
         <input
         type="date"
         class="input-fecha"
-        [(ngModel)]="caso.fechaLimite">
+        [(ngModel)]="caso.fechaLimite"
+        (ngModelChange)="fechaLimiteManual()">
+
+        <small class="nota-termino" *ngIf="caso.terminoDias">
+          ⏱️ Calculada por término: {{ textoTermino }}.
+          Si cambias la fecha a mano, se pierde ese cálculo.
+        </small>
 
       </div>
 
@@ -145,6 +151,21 @@
         </option>
 
       </select>
+
+    </div>
+
+    <!-- ARCHIVO FÍSICO (solo cuando está finalizado) -->
+    <div class="campo campo-archivo" *ngIf="caso.estado === 'FINALIZADO'">
+
+      <label>📁 Ubicación del archivo físico</label>
+
+      <input
+        type="text"
+        maxlength="300"
+        [(ngModel)]="caso.ubicacionArchivo"
+        placeholder="Ej.: Archivo general, estante 3, caja 12 (2026)">
+
+      <small>Escribe dónde queda guardado el expediente. Se guarda con «Guardar Cambios».</small>
 
     </div>
 

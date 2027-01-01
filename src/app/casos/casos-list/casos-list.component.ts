@@ -85,6 +85,7 @@ export class CasoListComponent implements OnInit, OnDestroy {
       c.juzgado?.toLowerCase().includes(texto) ||
       c.materia?.toLowerCase().includes(texto) ||
       c.contraparte?.toLowerCase().includes(texto) ||
+      c.ubicacionArchivo?.toLowerCase().includes(texto) ||
       c.abogadoResponsable?.toLowerCase().includes(texto) ||
       c.cliente?.nombres?.toLowerCase().includes(texto) ||
       c.cliente?.apellidos?.toLowerCase().includes(texto)

@@ -12,7 +12,7 @@ import { ActividadService } from '../../services/actividad.service';
 import { EventoService } from '../../services/evento.service';
 import { NotificacionService } from '../../services/notificacion.service';
 import { describirActividad } from '../../utils/actividad';
-import { diasDesde, diasHasta } from '../../utils/fechas';
+import { diasDesde, diasHasta, escaparHtml, formatoFecha } from '../../utils/fechas';
 
 @Component({
   selector: 'app-main',
@@ -404,6 +404,16 @@ export class MainComponent implements OnInit, OnDestroy {
   }
 
   abrirNotificacion(n: any): void {
+
+    // Un evento se abre en su propia ventana (desde ahí se puede ir al caso o eliminarlo)
+    if (n.evento) {
+      const evento = this.eventos.find(e => e.id === n.id);
+      if (evento) {
+        this.abrirEvento(evento);
+        return;
+      }
+    }
+
     const idCaso = n.evento ? n.casoId : n.id;
 
     if (idCaso) {
@@ -464,20 +474,65 @@ export class MainComponent implements OnInit, OnDestroy {
   // EVENTOS (menú superior)
   // ======================================
 
-  eliminarEvento(item: any): void {
+  /**
+   * Ventana con el detalle del evento. Eliminar ya no está a un clic en la lista:
+   * hay que abrir el evento y, además, confirmar.
+   */
+  abrirEvento(evento: any): void {
+
+    this.mostrarEventos = false;
+    this.mostrarNotificaciones = false;
+
+    const casoId: number | null = evento.caso?.id ?? null;
+    const caso = evento.caso?.titulo ? escaparHtml(evento.caso.titulo) : null;
+    const hora = evento.hora ? String(evento.hora).substring(0, 5) : '—';
+    const descripcion = evento.descripcion ? escaparHtml(evento.descripcion) : 'Sin descripción';
 
     Swal.fire({
-      title: '¿Eliminar evento?',
-      text: 'Esta acción no se puede deshacer',
+      title: escaparHtml(evento.titulo ?? 'Evento'),
+      html:
+        `<div style="text-align:left;line-height:1.7">` +
+        `📅 <b>${escaparHtml(formatoFecha(evento.fecha))}</b> &nbsp; 🕒 <b>${escaparHtml(hora)}</b><br>` +
+        `🏷️ ${escaparHtml(evento.tipo ?? '—')}<br>` +
+        (caso ? `⚖️ Caso: ${caso}<br>` : '') +
+        `<div style="margin-top:10px;white-space:pre-wrap;color:#374151">${descripcion}</div>` +
+        `</div>`,
+      showCloseButton: true,
+      showCancelButton: true,
+      cancelButtonText: 'Cerrar',
+      showConfirmButton: casoId !== null,
+      confirmButtonText: 'Abrir caso',
+      showDenyButton: true,
+      denyButtonText: '🗑️ Eliminar evento',
+      denyButtonColor: '#c62828',
+      // Por seguridad, el foco queda en "Cerrar": un Enter accidental no elimina nada
+      focusCancel: true
+    }).then(r => {
+
+      if (r.isConfirmed && casoId !== null) {
+        this.abrirCaso(casoId);
+      } else if (r.isDenied) {
+        this.eliminarEvento(evento);
+      }
+    });
+  }
+
+  eliminarEvento(evento: any): void {
+
+    Swal.fire({
+      title: '¿Eliminar este evento?',
+      html: `<b>${escaparHtml(evento.titulo ?? '')}</b><br>Esta acción no se puede deshacer.`,
       icon: 'warning',
       showCancelButton: true,
       confirmButtonText: 'Sí, eliminar',
-      cancelButtonText: 'Cancelar'
+      confirmButtonColor: '#c62828',
+      cancelButtonText: 'Cancelar',
+      focusCancel: true
     }).then((result) => {
 
       if (!result.isConfirmed) return;
 
-      this.eventoService.eliminar(item.data.id).subscribe({
+      this.eventoService.eliminar(evento.id).subscribe({
 
         next: () => {
           this.cargarEventos();
